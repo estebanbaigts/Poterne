@@ -1,0 +1,88 @@
+# Projet Poterne : site prototype 3D
+
+## Objectif
+
+Site vitrine en Three.js, avec une caméra qui traverse une muraille au scroll, pour **Poterne** (nom de travail).
+Poterne est une extension Chrome open source. Elle remplace en local les données sensibles avant l'envoi à ChatGPT, Claude, Gemini ou Le Chat, puis les remet en clair dans la réponse.
+Auteur : Esteban Baigts (agence Elixyre). Le nom du moteur n'est pas final (finalistes : Poterne, Azaël, Vigie). Il tient dans la constante `NAME` de `src/config.js`.
+
+## État
+
+- Projet Vite, `three` installé par npm (modules ES, aucun CDN). Polices auto-hébergées (`@fontsource`) : la page ne charge rien depuis un autre site.
+- Vu dans Chromium (Playwright, WebGL logiciel SwiftShader). Captures de référence des 8 étapes en 1440x900 et 390x844 dans `tests/__screenshots__/`.
+- Pas encore vu sur un vrai GPU ni sur un vrai téléphone.
+
+## Commandes
+
+```
+npm install
+npm run dev                 # serveur de développement
+npm run build               # build dans dist/
+npm test                    # règles de contenu (node:test)
+npm run test:visual         # captures de référence, repli sans WebGL, mouvement réduit (Playwright)
+npm run test:visual:update  # régénère les captures de référence
+npm run shots -- <dossier>  # captures des 8 étapes, 2 formats (--steps=0,3 --vp=desktop)
+npm run perf                # mesure de fluidité par palier de qualité
+npm run build:artifact      # page autonome d'un seul fichier : dist-artifact/poterne.html
+```
+
+Hors de ce conteneur, installer le navigateur de Playwright une fois : `npx playwright install chromium`.
+Les références visuelles dépendent du rendu SwiftShader : les régénérer si on change de machine.
+
+## Structure
+
+- `src/config.js` : `NAME`, nombre d'étapes, palette, dimensions de la porte et du mur.
+- `src/content.js` : tous les textes (module pur, sans DOM). `src/render-content.js` les rend en HTML au build (plugin dans `vite.config.js`) : le texte est dans la page même sans JavaScript.
+- `src/main.js` : choix 3D ou repli texte, boucle, étiquettes, qualité adaptative.
+- `src/core/` : `scroll.js` (SmoothDamp, plateaux), `quality.js` (paliers), `math.js` (bruit, aléatoire déterministe).
+- `src/camera/rig.js` : vol de caméra.
+- `src/scene/` : `world.js` (assemblage, lumières, post-traitement), `layout.js` (plan du monde, relief), `stones.js` (maçonnerie), `terrain.js` (sol, arbres, village), `props.js` (torches, étendards, balises, table, lanternes), `flow.js` (flux de données, jetons, voile), `sky.js`, `textures.js` (canvas).
+- `src/ui/` : `panels.js` (panneaux et rail), `labels.js` (étiquettes projetées), `intro.js`.
+
+## Architecture
+
+- Un seul vol de caméra : `CatmullRomCurve3` (centripète) par les 8 points d'étape plus des points de passage (traversée de la porte, survol du mur). Orientation par `slerp` entre les quaternions de chaque point. Vitesse régulière par longueur d'arc entre deux étapes. Plateau de lecture à chaque étape (smootherstep).
+- La progression vient du scroll, lissée par un amortissement critique (SmoothDamp, 0,6 s).
+- Panneaux de texte fixes : opacité et décalage suivent la progression.
+- Étiquettes : HTML projeté depuis des points 3D, réduit avec la distance, retourné près du bord droit.
+- Flux : points calculés dans le shader (même chemin en JS pour les jetons). Ambre en clair côté intérieur, glace masqué après le voile ; `maskAmt` vaut 0 à l'étape « problème ». Le retour (la réponse) suit le chemin inverse et redevient clair.
+- Scène décalée à droite (ordinateur) ou vers le haut (mobile) avec `camera.setViewOffset`. Cadrages propres au portrait dans `rig.js`.
+- Étapes : 0 accueil, 1 problème, 2 fonctionnement, 3 ce qu'elle repère, 4 moteur et trois offres, 5 traité chez vous, 6 chemin, 7 où on en est.
+- Paramètres d'URL : `?capture&step=N` (image figée pour les tests), `?debug` (cadence, appels, triangles), `?perf`, `?q=high|medium|low`, `?nowebgl`, `?reduced`.
+
+## Qualité et fluidité
+
+- Trois paliers (`src/core/quality.js`). Ordinateur : `high` (ombres, bloom, MSAA). Mobile : `medium` (bloom, pas d'ombres, DPR 1,5). `low` : pas de bloom, pierres sans chanfrein, DPR 1.
+- Qualité adaptative : si la moyenne dépasse 24 ms par image, on descend d'un palier (deux fois au plus).
+- Mesures (`npm run perf`, SwiftShader) : temps JavaScript par image 2 à 4 ms en moyenne, 95e centile sous 6,5 ms ; 92 à 150 appels de dessin ; 282 k à 666 k triangles (ombres comprises en `high`). Les intervalles entre images en conteneur ne valent rien pour un vrai GPU : 60 i/s sur ordinateur et un mobile milieu de gamme restent à vérifier sur appareil.
+- `prefers-reduced-motion` : pas d'inertie, plans fixes avec coupe entre étapes, temps figé, pas de parallaxe ni d'animation d'ouverture.
+- Sans WebGL (ou sans JavaScript) : page texte complète avec une illustration fixe.
+
+## Règles de contenu (issues du cahier des charges V1)
+
+Vérifiées par `tests/content.test.js`.
+
+- Ne jamais écrire « anonyme », « conforme au RGPD », « rien ne peut fuiter », « sécurisé » ni « audité ».
+- On peut écrire : remplace en local les données qu'elle reconnaît avant l'envoi ; la table de correspondance reste sur votre appareil ; le code est public.
+- Toujours montrer les limites : elle peut rater une donnée, c'est de la pseudonymisation, les PDF et les images ne sont pas masqués, Chrome sur ordinateur seulement, quatre sites.
+- Aucun chiffre sans source. Les textes sont à faire relire par un juriste avant publication.
+- Les boutons d'installation restent désactivés tant que l'extension n'existe pas.
+
+## Contenus provisoires (à valider)
+
+- Les trois offres (Extension, Équipe, Intégration) et leurs phrases : inventées pour la maquette.
+- La liste des types repérés et le format des étiquettes (`[NOM_1]`, `[EMAIL_1]`…) : à aligner sur le vrai moteur.
+- Les cinq jalons de la feuille de route.
+- « Son code est public » (étape 4) : à garder seulement une fois le dépôt ouvert.
+
+## Décisions ouvertes
+
+- Nom du moteur.
+- Licence : Apache-2.0 ou AGPL-3.0.
+- Qui sont les 20 testeurs.
+
+## Suite
+
+1. Voir le site sur un vrai GPU et sur un téléphone milieu de gamme ; ajuster les paliers.
+2. Remplacer les contenus provisoires, faire relire les textes.
+3. CI : `npm test` et `npm run build` ; captures de référence sur une image Docker fixe.

@@ -1,0 +1,48 @@
+<!doctype html>
+<html lang="fr">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <title>%TITLE%</title>
+    <meta name="description" content="%DESCRIPTION%" />
+    <meta name="theme-color" content="#060913" />
+    <meta name="color-scheme" content="dark" />
+    <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='6' fill='%23060913'/%3E%3Cpath d='M10 27V15a6 6 0 0 1 12 0v12' fill='none' stroke='%239ad7ff' stroke-width='3'/%3E%3C/svg%3E" />
+    <script>
+      // Classe posée avant le premier rendu : évite un flash du mode texte.
+      document.documentElement.classList.add('js');
+    </script>
+  </head>
+  <body>
+    <a class="skip" href="#accueil">Aller au texte</a>
+
+    <canvas id="scene" aria-hidden="true"></canvas>
+    <div id="labels" aria-hidden="true"></div>
+    <div class="scrim" aria-hidden="true"></div>
+    <div class="veil-in" aria-hidden="true"></div>
+
+    <header class="topbar">
+      <a class="brand" href="#accueil" aria-label="%TITLE%, retour au début">
+        <svg class="brand__mark" viewBox="0 0 32 32" aria-hidden="true"><path d="M8 28V15a8 8 0 0 1 16 0v13" /></svg>
+        <span class="brand__name">%TITLE%</span>
+      </a>
+      <span class="badge">Prototype</span>
+    </header>
+
+    <nav class="rail" aria-label="Étapes">
+      <ol>
+        <!--RAIL-->
+      </ol>
+    </nav>
+
+    <p class="fallback-note" role="note">Votre navigateur n’affiche pas la 3D. Voici le texte du site.</p>
+
+    <main id="story">
+      <!--STEPS-->
+    </main>
+
+    <div class="track" aria-hidden="true"></div>
+
+    <script type="module" src="/src/main.js"></script>
+  </body>
+</html>

@@ -1,0 +1,9 @@
+node_modules/
+dist/
+dist-artifact/
+test-results/
+playwright-report/
+shots/
+shots-live/
+*.log
+.DS_Store
