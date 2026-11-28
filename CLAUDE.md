@@ -8,7 +8,7 @@ Auteur : Esteban Baigts (agence Elixyre). Le nom du moteur n'est pas final (fina
 
 ## Deux versions
 
-- **Version 1** (`index.html`, `src/main.js`, `src/scene/`) : la muraille et la poterne. La caméra traverse la porte ; les données passent un voile et ressortent masquées. Étiquette git `v1-murailles`.
+- **Version 1** (`index.html`, `src/main.js`, `src/scene/`) : la muraille et la poterne. La caméra traverse la porte ; les données passent un voile et ressortent masquées. Première livraison : commit `8d9eb39`.
 - **Version 2** (`v2/index.html`, `src/v2/`) : l'histoire de Thomas. Un mardi soir, il colle la fiche d'une cliente dans un assistant IA et demande un mail. Sans Poterne, la fiche part en clair par la fenêtre jusqu'aux serveurs du service. On recommence avec Poterne : les données sont remplacées sur l'ordinateur avant l'envoi, seules des étiquettes partent, la table de correspondance reste sur place, le mail revient avec les vrais noms. Neuf étapes : 0 accueil, 1 demande, 2 mail rédigé, 3 départ des données, 4 installation, 5 remplacement avant l'envoi, 6 ce qui part, 7 retour en clair, 8 où on en est.
 - Les deux pages partagent `config.js` (`NAME`), les règles de contenu, le défilement, les panneaux, les étiquettes, le vol de caméra (`rig.js`, cadrages injectables) et les polices.
 - Ordinateur portable et assistant génériques, sans logo ni interface copiée d'une marque. Ordinateur plutôt que téléphone : l'extension ne fonctionne que dans Chrome sur ordinateur.
