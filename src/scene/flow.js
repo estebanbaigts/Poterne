@@ -201,7 +201,7 @@ function buildParticles({ count, sources, dests, seed, reverse, size, speed }) {
 
 // ---------- Jetons de texte ----------
 
-class Token {
+export class Token {
   constructor(sample, { reverse, kicker = '' }) {
     this.sample = sample;
     this.clear = tokenTexture(sample.clear, 'clear', kicker);

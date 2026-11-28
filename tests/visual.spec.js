@@ -3,28 +3,42 @@
 
 import { test, expect } from '@playwright/test';
 
-const STEPS = [0, 1, 2, 3, 4, 5, 6, 7];
+const PAGES = [
+  { name: 'v1', path: '/', steps: [0, 1, 2, 3, 4, 5, 6, 7] },
+  { name: 'v2', path: '/v2/', steps: [0, 1, 2, 3, 4, 5, 6, 7, 8] },
+];
+const STEPS = PAGES[0].steps;
 
 async function ready(page) {
   await page.waitForFunction(() => window.__poterneReady === true, null, { timeout: 60_000 });
 }
 
-test.describe('étapes', () => {
-  for (const s of STEPS) {
-    test(`étape ${s}`, async ({ page }) => {
-      const errors = [];
-      page.on('pageerror', (e) => errors.push(e.message));
-      page.on('console', (m) => m.type() === 'error' && errors.push(m.text()));
-      await page.goto(`/?capture&step=${s}`);
-      await ready(page);
-      expect(await page.evaluate(() => window.__poterneMode)).toBe('3d');
-      // Seul le panneau de l'étape courante est visible.
-      const visible = await page.$$eval('.step', (els) => els.filter((e) => getComputedStyle(e).visibility === 'visible').map((e) => e.dataset.step));
-      expect(visible).toEqual([String(s)]);
-      await expect(page).toHaveScreenshot(`step-${s}.png`);
-      expect(errors).toEqual([]);
-    });
-  }
+for (const pg of PAGES) {
+  test.describe(`${pg.name} : étapes`, () => {
+    for (const s of pg.steps) {
+      test(`${pg.name} étape ${s}`, async ({ page }) => {
+        const errors = [];
+        page.on('pageerror', (e) => errors.push(e.message));
+        page.on('console', (m) => m.type() === 'error' && errors.push(m.text()));
+        await page.goto(`${pg.path}?capture&step=${s}`);
+        await ready(page);
+        expect(await page.evaluate(() => window.__poterneMode)).toBe('3d');
+        // Seul le panneau de l'étape courante est visible.
+        const visible = await page.$$eval('.step', (els) => els.filter((e) => getComputedStyle(e).visibility === 'visible').map((e) => e.dataset.step));
+        expect(visible).toEqual([String(s)]);
+        await expect(page).toHaveScreenshot(`${pg.name}-step-${s}.png`);
+        expect(errors).toEqual([]);
+      });
+    }
+  });
+}
+
+test('v2 : repli sans WebGL', async ({ page }) => {
+  await page.goto('/v2/?nowebgl');
+  await ready(page);
+  await expect(page.locator('html')).toHaveClass(/no-webgl/);
+  for (const s of PAGES[1].steps) await expect(page.locator(`.step[data-step="${s}"]`)).toBeVisible();
+  await expect(page.locator('#install-btn')).toBeDisabled();
 });
 
 test('repli sans WebGL : tout le texte est lisible', async ({ page }) => {

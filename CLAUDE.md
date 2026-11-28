@@ -6,10 +6,17 @@ Site vitrine en Three.js, avec une caméra qui traverse une muraille au scroll, 
 Poterne est une extension Chrome open source. Elle remplace en local les données sensibles avant l'envoi à ChatGPT, Claude, Gemini ou Le Chat, puis les remet en clair dans la réponse.
 Auteur : Esteban Baigts (agence Elixyre). Le nom du moteur n'est pas final (finalistes : Poterne, Azaël, Vigie). Il tient dans la constante `NAME` de `src/config.js`.
 
+## Deux versions
+
+- **Version 1** (`index.html`, `src/main.js`, `src/scene/`) : la muraille et la poterne. La caméra traverse la porte ; les données passent un voile et ressortent masquées. Étiquette git `v1-murailles`.
+- **Version 2** (`v2/index.html`, `src/v2/`) : l'histoire de Thomas. Un mardi soir, il colle la fiche d'une cliente dans un assistant IA et demande un mail. Sans Poterne, la fiche part en clair par la fenêtre jusqu'aux serveurs du service. On recommence avec Poterne : les données sont remplacées sur l'ordinateur avant l'envoi, seules des étiquettes partent, la table de correspondance reste sur place, le mail revient avec les vrais noms. Neuf étapes : 0 accueil, 1 demande, 2 mail rédigé, 3 départ des données, 4 installation, 5 remplacement avant l'envoi, 6 ce qui part, 7 retour en clair, 8 où on en est.
+- Les deux pages partagent `config.js` (`NAME`), les règles de contenu, le défilement, les panneaux, les étiquettes, le vol de caméra (`rig.js`, cadrages injectables) et les polices.
+- Ordinateur portable et assistant génériques, sans logo ni interface copiée d'une marque. Ordinateur plutôt que téléphone : l'extension ne fonctionne que dans Chrome sur ordinateur.
+
 ## État
 
 - Projet Vite, `three` installé par npm (modules ES, aucun CDN). Polices auto-hébergées (`@fontsource`) : la page ne charge rien depuis un autre site.
-- Vu dans Chromium (Playwright, WebGL logiciel SwiftShader). Captures de référence des 8 étapes en 1440x900 et 390x844 dans `tests/__screenshots__/`.
+- Vu dans Chromium (Playwright, WebGL logiciel SwiftShader). Captures de référence des étapes des deux versions (8 + 9) en 1440x900 et 390x844 dans `tests/__screenshots__/`.
 - Pas encore vu sur un vrai GPU ni sur un vrai téléphone.
 
 ## Commandes
@@ -21,9 +28,11 @@ npm run build               # build dans dist/
 npm test                    # règles de contenu (node:test)
 npm run test:visual         # captures de référence, repli sans WebGL, mouvement réduit (Playwright)
 npm run test:visual:update  # régénère les captures de référence
-npm run shots -- <dossier>  # captures des 8 étapes, 2 formats (--steps=0,3 --vp=desktop)
-npm run perf                # mesure de fluidité par palier de qualité
-npm run build:artifact      # page autonome d'un seul fichier : dist-artifact/poterne.html
+npm run shots -- <dossier>  # captures des étapes, 2 formats (--steps=0,3 --vp=desktop --page=v2)
+npm run perf                # mesure de fluidité par palier de qualité (--page=v2)
+npm run live -- <dossier>   # parcours réel : ouverture puis défilement
+npm run build:artifact      # v1 en un seul fichier : dist-artifact/poterne.html
+npm run build:artifact:v2   # v2 en un seul fichier : dist-artifact-v2/poterne-v2.html
 ```
 
 Hors de ce conteneur, installer le navigateur de Playwright une fois : `npx playwright install chromium`.
@@ -38,6 +47,7 @@ Les références visuelles dépendent du rendu SwiftShader : les régénérer si
 - `src/camera/rig.js` : vol de caméra.
 - `src/scene/` : `world.js` (assemblage, lumières, post-traitement), `layout.js` (plan du monde, relief), `stones.js` (maçonnerie), `terrain.js` (sol, arbres, village), `props.js` (torches, étendards, balises, table, lanternes), `flow.js` (flux de données, jetons, voile), `sky.js`, `textures.js` (canvas).
 - `src/ui/` : `panels.js` (panneaux et rail), `labels.js` (étiquettes projetées), `intro.js`.
+- `src/v2/` : `content.js` (textes, fiche cliente, demande), `keys.js` (cadrages), `world.js`, `office.js` (pièce, bureau, ordinateur, lampe, dossiers), `person.js` (Thomas, bras en IK à deux os), `screen.js` (écran en canvas piloté par la progression), `city.js` (immeubles, fenêtres procédurales, serveurs), `stream.js` (flux, jetons, halo autour des serveurs, table de correspondance), `main.js`.
 
 ## Architecture
 
@@ -54,7 +64,7 @@ Les références visuelles dépendent du rendu SwiftShader : les régénérer si
 
 - Trois paliers (`src/core/quality.js`). Ordinateur : `high` (ombres, bloom, MSAA). Mobile : `medium` (bloom, pas d'ombres, DPR 1,5). `low` : pas de bloom, pierres sans chanfrein, DPR 1.
 - Qualité adaptative : si la moyenne dépasse 24 ms par image, on descend d'un palier (deux fois au plus).
-- Mesures (`npm run perf`, SwiftShader) : temps JavaScript par image 2 à 4 ms en moyenne, 95e centile sous 6,5 ms ; 92 à 150 appels de dessin ; 282 k à 666 k triangles (ombres comprises en `high`). Les intervalles entre images en conteneur ne valent rien pour un vrai GPU : 60 i/s sur ordinateur et un mobile milieu de gamme restent à vérifier sur appareil.
+- Mesures (`npm run perf`, SwiftShader) : v1, temps JavaScript par image 2 à 4 ms en moyenne, 95e centile sous 6,5 ms ; 92 à 150 appels de dessin ; 282 k à 666 k triangles (ombres comprises en `high`). v2 : mise à jour de la scène sous 1 ms, envoi des commandes de rendu 5 à 8 ms sous SwiftShader ; 110 à 170 appels ; moins de 35 k triangles. L'écran de l'ordinateur (canvas 1280x800) est redessiné 25 fois par seconde au plus, seulement quand il change. Les intervalles entre images en conteneur ne valent rien pour un vrai GPU : 60 i/s sur ordinateur et un mobile milieu de gamme restent à vérifier sur appareil.
 - `prefers-reduced-motion` : pas d'inertie, plans fixes avec coupe entre étapes, temps figé, pas de parallaxe ni d'animation d'ouverture.
 - Sans WebGL (ou sans JavaScript) : page texte complète avec une illustration fixe.
 
@@ -74,6 +84,7 @@ Vérifiées par `tests/content.test.js`.
 - La liste des types repérés et le format des étiquettes (`[NOM_1]`, `[EMAIL_1]`…) : à aligner sur le vrai moteur.
 - Les cinq jalons de la feuille de route.
 - « Son code est public » (étape 4) : à garder seulement une fois le dépôt ouvert.
+- v2 : Thomas, la cliente et sa fiche sont fictifs ; l'écran de l'assistant est générique (« assistant.exemple ») ; le bandeau Poterne et la fenêtre d'installation sont des maquettes.
 
 ## Décisions ouvertes
 

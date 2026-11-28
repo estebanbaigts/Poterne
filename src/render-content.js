@@ -78,12 +78,12 @@ function renderStep(step, i) {
   );
 }
 
-export function renderSteps() {
-  return STEPS.map(renderStep).join('\n');
+export function renderSteps(steps = STEPS) {
+  return steps.map(renderStep).join('\n');
 }
 
-export function renderRail() {
-  return STEPS.map(
+export function renderRail(steps = STEPS) {
+  return steps.map(
     (s, i) =>
       `<li><a class="rail__item" href="#${s.id}" data-goto="${i}"><span class="rail__tick" aria-hidden="true"></span><span class="rail__label">${esc(s.nav)}</span></a></li>`,
   ).join('');

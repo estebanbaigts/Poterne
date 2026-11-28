@@ -13,8 +13,9 @@
     "test:visual:update": "playwright test --update-snapshots",
     "shots": "node scripts/shots.mjs",
     "perf": "node scripts/perf.mjs",
-    "build:artifact": "vite build --mode artifact && node scripts/inline-artifact.mjs",
-    "live": "node scripts/live.mjs"
+    "build:artifact": "vite build --mode artifact && node scripts/inline-artifact.mjs dist-artifact index.html poterne.html",
+    "live": "node scripts/live.mjs",
+    "build:artifact:v2": "vite build --mode artifact-v2 && node scripts/inline-artifact.mjs dist-artifact-v2 v2/index.html poterne-v2.html 'Poterne v2'"
   },
   "dependencies": {
     "@fontsource-variable/hanken-grotesk": "5.3.0",

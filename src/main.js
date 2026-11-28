@@ -20,6 +20,9 @@ const PERF = params.has('perf');
 const root = document.documentElement;
 const motionQuery = window.matchMedia('(prefers-reduced-motion: reduce)');
 
+// Captures de référence : pas de fondu d'ouverture.
+if (CAPTURE) root.classList.add('is-capture');
+
 root.style.setProperty('--track-screens', String((STEP_COUNT - 1) * STEP_SCROLL + 1));
 
 function webglAvailable() {

@@ -7,7 +7,7 @@
 import { STEP_COUNT } from '../config.js';
 import { clamp, smootherstep01 } from './math.js';
 
-const LAST = STEP_COUNT - 1;
+const DEFAULT_LAST = STEP_COUNT - 1;
 
 // Amortissement critique (même formule que SmoothDamp d'Unity).
 export function smoothDamp(current, target, state, smoothTime, dt) {
@@ -27,16 +27,17 @@ export function smoothDamp(current, target, state, smoothTime, dt) {
 }
 
 // Plateau : autour de chaque entier, la valeur reste fixe sur ±hold.
-export function plateau(p, hold = 0.2) {
-  const c = clamp(p, 0, LAST);
-  const i = Math.min(Math.floor(c), LAST - 1);
+export function plateau(p, hold = 0.2, last = DEFAULT_LAST) {
+  const c = clamp(p, 0, last);
+  const i = Math.min(Math.floor(c), last - 1);
   const f = c - i;
   const g = clamp((f - hold) / (1 - 2 * hold), 0, 1);
   return i + smootherstep01(g);
 }
 
 export class ScrollProgress {
-  constructor({ smoothTime = 0.6, reduced = false } = {}) {
+  constructor({ smoothTime = 0.6, reduced = false, count = STEP_COUNT } = {}) {
+    this.last = count - 1;
     this.smoothTime = smoothTime;
     this.reduced = reduced;
     this.target = 0;
@@ -52,13 +53,13 @@ export class ScrollProgress {
   }
 
   read() {
-    this.target = clamp((window.scrollY / this.maxScroll()) * LAST, 0, LAST);
+    this.target = clamp((window.scrollY / this.maxScroll()) * this.last, 0, this.last);
     return this.target;
   }
 
   // Position de défilement (px) qui place le récit sur l'étape i.
   scrollFor(i) {
-    return (clamp(i, 0, LAST) / LAST) * this.maxScroll();
+    return (clamp(i, 0, this.last) / this.last) * this.maxScroll();
   }
 
   update(dt) {
@@ -74,7 +75,7 @@ export class ScrollProgress {
   }
 
   set(p) {
-    this.target = this.value = clamp(p, 0, LAST);
+    this.target = this.value = clamp(p, 0, this.last);
     this.state.v = 0;
   }
 }

@@ -4,7 +4,7 @@
 // Attention : en conteneur, WebGL tourne sur SwiftShader (processeur) ; les
 // intervalles ne disent rien d'un vrai GPU. Le temps JS et le budget de
 // dessin, eux, sont représentatifs.
-// Usage : node scripts/perf.mjs [--q=high,medium,low] [--vp=desktop,mobile] [--seconds=10]
+// Usage : node scripts/perf.mjs [--q=high,medium,low] [--vp=desktop,mobile] [--seconds=10] [--page=v2]
 
 import { createServer } from 'vite';
 import { chromium } from '@playwright/test';
@@ -14,6 +14,7 @@ const opt = (k, d) => args.find((a) => a.startsWith(`--${k}=`))?.split('=')[1] ?
 const tiers = opt('q', 'high,medium,low').split(',');
 const vps = opt('vp', 'desktop,mobile').split(',');
 const seconds = Number(opt('seconds', '10'));
+const pagePath = opt('page', '') ? `${opt('page', '')}/` : '';
 const VP = { desktop: { width: 1440, height: 900 }, mobile: { width: 390, height: 844, isMobile: true, hasTouch: true } };
 
 const server = await createServer({ server: { port: 5197 }, logLevel: 'error' });
@@ -29,7 +30,7 @@ for (const vp of vps) {
   for (const q of tiers) {
     const ctx = await browser.newContext({ viewport: { width: VP[vp].width, height: VP[vp].height }, ...VP[vp] });
     const page = await ctx.newPage();
-    await page.goto(`${url}?perf&q=${q}`);
+    await page.goto(`${url}${pagePath}?perf&q=${q}`);
     await page.waitForFunction(() => window.__poternePerf && window.__poternePerf.length > 30, null, { timeout: 90000 });
     await page.evaluate(() => (window.__poternePerf.length = 0));
     await page.evaluate(async (secs) => {
@@ -54,6 +55,7 @@ for (const vp of vps) {
       frames: log.length,
       'js moy (ms)': (js.reduce((a, b) => a + b, 0) / js.length).toFixed(2),
       'js p95 (ms)': pct(js, 0.95).toFixed(2),
+      ...(log[0]?.update !== undefined ? { 'maj moy': (log.reduce((a, r) => a + r.update, 0) / log.length).toFixed(2), 'rendu moy': (log.reduce((a, r) => a + r.render, 0) / log.length).toFixed(2) } : {}),
       'intervalle moy (ms)': (iv.reduce((a, b) => a + b, 0) / iv.length).toFixed(1),
       'appels max': Math.max(...log.map((r) => r.calls)),
       'triangles max (k)': (Math.max(...log.map((r) => r.tris)) / 1000).toFixed(0),

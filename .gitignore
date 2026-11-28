@@ -1,6 +1,7 @@
 node_modules/
 dist/
 dist-artifact/
+dist-artifact-v2/
 test-results/
 playwright-report/
 shots/

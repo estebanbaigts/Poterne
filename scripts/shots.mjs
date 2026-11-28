@@ -1,5 +1,5 @@
 // Captures des 8 étapes en 1440x900 et 390x844 (WebGL logiciel via SwiftShader).
-// Usage : node scripts/shots.mjs [dossier] [--steps=0,3] [--vp=desktop] [--query=a&b]
+// Usage : node scripts/shots.mjs [dossier] [--steps=0,3] [--vp=desktop] [--query=a&b] [--page=v2]
 
 import { mkdirSync } from 'node:fs';
 import { resolve } from 'node:path';
@@ -12,6 +12,7 @@ const opt = (k) => args.find((a) => a.startsWith(`--${k}=`))?.split('=').slice(1
 const steps = (opt('steps') ?? '0,1,2,3,4,5,6,7').split(',').map(Number);
 const vps = (opt('vp') ?? 'desktop,mobile').split(',');
 const extra = opt('query') ? `&${opt('query')}` : '';
+const page_ = opt('page') ? `${opt('page')}/` : '';
 
 const VIEWPORTS = {
   desktop: { width: 1440, height: 900 },
@@ -32,7 +33,7 @@ for (const vp of vps) {
   page.on('console', (m) => logs.push(`${m.type()}: ${m.text()}`));
   page.on('pageerror', (e) => logs.push(`pageerror: ${e.message}`));
   for (const s of steps) {
-    await page.goto(`${url}?capture&step=${s}${extra}`);
+    await page.goto(`${url}${page_}?capture&step=${s}${extra}`);
     await page.waitForFunction(() => window.__poterneReady === true, null, { timeout: 60000 });
     await page.waitForTimeout(150);
     const file = `${outDir}/${vp}-step${s}.png`;

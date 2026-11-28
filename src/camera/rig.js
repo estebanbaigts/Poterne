@@ -9,7 +9,7 @@ import { STEP_COUNT } from '../config.js';
 import { clamp, lerp, smoothstep } from '../core/math.js';
 
 // step : index de l'étape, absent pour un point de passage.
-const KEYS = [
+export const KEYS = [
   { step: 0, pos: [17, 6.2, 52], look: [-2, 6.9, 0], fov: 46 },
   { step: 1, pos: [-7, 2.3, 31], look: [-3, 7.4, -10], fov: 50 },
   { step: 2, pos: [3.6, 2.15, 7.6], look: [-0.5, 2.25, -0.5], fov: 50 },
@@ -30,7 +30,7 @@ const KEYS = [
 ];
 
 // Réglages pour les écrans en portrait : on recule un peu certains plans.
-const PORTRAIT = {
+export const PORTRAIT = {
   0: { pos: [7, 5.5, 38], look: [-0.5, 5.2, 0] },
   1: { pos: [-6, 2.4, 36], look: [-2, 8.4, -10] },
   2: { pos: [5.2, 2.4, 11], look: [-0.2, 2.3, -0.5] },
@@ -49,8 +49,14 @@ function quatLookAt(pos, look) {
 }
 
 export class CameraRig {
-  constructor(camera) {
+  constructor(camera, { keys = KEYS, portrait = PORTRAIT, stepCount = STEP_COUNT, parallax = 1, gateDamp = true, portraitFov = 12 } = {}) {
     this.camera = camera;
+    this.KEYS = keys;
+    this.PORTRAIT = portrait;
+    this.count = stepCount;
+    this.parallaxAmount = parallax;
+    this.gateDamp = gateDamp;
+    this.portraitFov = portraitFov;
     this.portrait = false;
     this.parallax = new THREE.Vector2();
     this.parallaxTarget = new THREE.Vector2();
@@ -60,8 +66,8 @@ export class CameraRig {
   }
 
   build() {
-    const keys = KEYS.map((k) => {
-      const o = this.portrait && k.step !== undefined ? PORTRAIT[k.step] : null;
+    const keys = this.KEYS.map((k) => {
+      const o = this.portrait && k.step !== undefined ? this.PORTRAIT[k.step] : null;
       const pos = new THREE.Vector3(...(o?.pos ?? k.pos));
       const look = new THREE.Vector3(...(o?.look ?? k.look));
       return { ...k, p: pos, l: look, q: quatLookAt(pos, look) };
@@ -87,7 +93,7 @@ export class CameraRig {
     const n = keys.length - 1;
     const samples = 60;
     this.arc = [];
-    for (let s = 0; s < STEP_COUNT - 1; s++) {
+    for (let s = 0; s < this.count - 1; s++) {
       const i0 = this.stepIndex[s];
       const i1 = this.stepIndex[s + 1];
       const tab = [0];
@@ -113,8 +119,8 @@ export class CameraRig {
 
   // Index fractionnaire du point de clé pour une station donnée (0..7).
   keyIndexAt(station) {
-    const s = clamp(station, 0, STEP_COUNT - 1);
-    const i = Math.min(Math.floor(s), STEP_COUNT - 2);
+    const s = clamp(station, 0, this.count - 1);
+    const i = Math.min(Math.floor(s), this.count - 2);
     const f = s - i;
     const seg = this.arc[i];
     const target = f * seg.total;
@@ -136,7 +142,7 @@ export class CameraRig {
     const k0 = this.keys[i0];
     const k1 = this.keys[i0 + 1];
     const q = new THREE.Quaternion().slerpQuaternions(k0.q, k1.q, f);
-    const fov = lerp(k0.fov, k1.fov, f) + (this.portrait ? 12 : 0);
+    const fov = lerp(k0.fov, k1.fov, f) + (this.portrait ? (k0.pfov ?? this.portraitFov) * (1 - f) + (k1.pfov ?? this.portraitFov) * f : 0);
 
     // Lissage léger de l'orientation (adoucit les changements de cap).
     if (this.first || instant) {
@@ -150,9 +156,9 @@ export class CameraRig {
     // Parallaxe à la souris (ordinateur), en repère caméra.
     const pk = 1 - Math.exp(-dt / 0.6);
     this.parallax.lerp(this.parallaxTarget, instant ? 1 : pk);
-    const off = new THREE.Vector3(this.parallax.x * 0.45, -this.parallax.y * 0.25, 0).applyQuaternion(this.qSmooth);
+    const off = new THREE.Vector3(this.parallax.x * 0.45, -this.parallax.y * 0.25, 0).multiplyScalar(this.parallaxAmount).applyQuaternion(this.qSmooth);
     // Pas de parallaxe dans le passage de la porte (trop étroit).
-    off.multiplyScalar(smoothstep(2.5, 6, Math.abs(pos.z)) + smoothstep(8, 12, pos.y));
+    if (this.gateDamp) off.multiplyScalar(smoothstep(2.5, 6, Math.abs(pos.z)) + smoothstep(8, 12, pos.y));
 
     this.camera.position.copy(pos).add(off);
     this.camera.quaternion.copy(this.qSmooth);

@@ -5,7 +5,8 @@ import { STEP_COUNT } from '../config.js';
 import { smoothstep } from '../core/math.js';
 
 export class Panels {
-  constructor({ onGoto }) {
+  constructor({ onGoto, count = STEP_COUNT }) {
+    this.count = count;
     this.steps = [...document.querySelectorAll('.step')];
     this.rail = [...document.querySelectorAll('.rail__item')];
     this.active = -1;
@@ -50,7 +51,7 @@ export class Panels {
         st.y = y;
       }
     });
-    const active = Math.max(0, Math.min(STEP_COUNT - 1, Math.round(progress)));
+    const active = Math.max(0, Math.min(this.count - 1, Math.round(progress)));
     if (active !== this.active) {
       this.rail.forEach((a, i) => {
         a.classList.toggle('is-active', i === active);

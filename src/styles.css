@@ -156,6 +156,9 @@ a {
 html.is-ready .veil-in {
   opacity: 0;
 }
+html.is-capture .veil-in {
+  display: none;
+}
 @keyframes veil-failsafe {
   to {
     opacity: 0;
