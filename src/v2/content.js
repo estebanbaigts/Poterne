@@ -5,6 +5,7 @@
 
 import { NAME } from '../config.js';
 import { SAMPLES } from '../content.js';
+import { ASSISTANT } from './brand.js';
 
 const clear = (t) => `<span class="tok tok--clear">${t}</span>`;
 const mask = (t) => `<span class="tok tok--mask">${t}</span>`;
@@ -42,7 +43,7 @@ export const STEPS_V2 = [
     eyebrow: 'Sans Poterne',
     title: '« Rédige-moi un mail avec ces infos. »',
     body: [
-      'Thomas ouvre son ordinateur, colle la fiche de la cliente dans l’assistant et demande un mail. Nom, e-mail, téléphone, adresse, IBAN : tout est dans le message.',
+      `Thomas ouvre son ordinateur, colle la fiche de la cliente dans ${ASSISTANT.inText} et demande un mail. Nom, e-mail, téléphone, adresse, IBAN : tout est dans le message.`,
     ],
   },
   {

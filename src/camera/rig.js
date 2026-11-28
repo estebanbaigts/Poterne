@@ -62,6 +62,8 @@ export class CameraRig {
     this.parallaxTarget = new THREE.Vector2();
     this.qSmooth = new THREE.Quaternion();
     this.first = true;
+    this.kick = 0;
+    this.prevStation = null;
     this.build();
   }
 
@@ -142,7 +144,7 @@ export class CameraRig {
     const k0 = this.keys[i0];
     const k1 = this.keys[i0 + 1];
     const q = new THREE.Quaternion().slerpQuaternions(k0.q, k1.q, f);
-    const fov = lerp(k0.fov, k1.fov, f) + (this.portrait ? (k0.pfov ?? this.portraitFov) * (1 - f) + (k1.pfov ?? this.portraitFov) * f : 0);
+    let fov = lerp(k0.fov, k1.fov, f) + (this.portrait ? (k0.pfov ?? this.portraitFov) * (1 - f) + (k1.pfov ?? this.portraitFov) * f : 0);
 
     // Lissage léger de l'orientation (adoucit les changements de cap).
     if (this.first || instant) {
@@ -162,6 +164,14 @@ export class CameraRig {
 
     this.camera.position.copy(pos).add(off);
     this.camera.quaternion.copy(this.qSmooth);
+    if (!instant && this.prevStation !== null && dt > 0) {
+      const vel = Math.min(1.4, Math.abs(station - this.prevStation) / dt);
+      this.kick += (vel - this.kick) * (1 - Math.exp(-dt / 0.22));
+    } else {
+      this.kick = 0;
+    }
+    this.prevStation = station;
+    fov *= 1 + 0.07 * this.kick;
     if (Math.abs(this.camera.fov - fov) > 0.01) {
       this.camera.fov = fov;
       this.camera.updateProjectionMatrix();

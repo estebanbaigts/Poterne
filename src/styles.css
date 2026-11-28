@@ -668,6 +668,20 @@ html.is-capture .veil-in {
   opacity: 0;
   visibility: hidden;
 }
+/* Cascade : les lignes d'un panneau glissent et s'effacent l'une après
+   l'autre (--d : écart signé à l'étape, --ad : sa valeur absolue). */
+.js .step__inner > * {
+  --k: 0;
+  transform: translate3d(0, calc(var(--d, 0) * var(--k) * -1px), 0);
+  opacity: calc(1 - var(--ad, 0) * var(--f, 0));
+  will-change: transform, opacity;
+}
+.js .step__inner > :nth-child(2) { --k: 28; --f: 0.6; }
+.js .step__inner > :nth-child(3) { --k: 56; --f: 1.1; }
+.js .step__inner > :nth-child(4) { --k: 84; --f: 1.5; }
+.js .step__inner > :nth-child(5) { --k: 112; --f: 1.8; }
+.js .step__inner > :nth-child(n + 6) { --k: 140; --f: 2; }
+
 .js .step[data-step='0'] {
   opacity: 1;
   visibility: visible;

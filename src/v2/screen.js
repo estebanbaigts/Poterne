@@ -7,6 +7,7 @@ import * as THREE from 'three';
 import { NAME } from '../config.js';
 import { clamp, smoothstep } from '../core/math.js';
 import { FONTS } from '../scene/textures.js';
+import { ASSISTANT, SHOW_BRAND, drawAssistantLogo } from './brand.js';
 import { DOSSIER, PROMPT } from './content.js';
 
 const W = 1280;
@@ -166,7 +167,9 @@ export class Screen {
     ctx.fillStyle = C.text;
     ctx.font = `500 21px ${FONTS.body}`;
     ctx.textBaseline = 'middle';
-    ctx.fillText('Assistant IA', 132, 33);
+    const tabX = drawAssistantLogo(ctx, 136, 32, 22, C.text) ? 158 : 132;
+    ctx.fillStyle = C.text;
+    ctx.fillText(ASSISTANT.name, tabX, 33);
     ctx.fillStyle = C.bar;
     ctx.fillRect(0, 54, W, 50);
     rr(ctx, 120, 62, 900, 34, 17);
@@ -174,7 +177,7 @@ export class Screen {
     ctx.fill();
     ctx.fillStyle = C.soft;
     ctx.font = `400 19px ${FONTS.body}`;
-    ctx.fillText('assistant.exemple/discussion', 146, 79);
+    ctx.fillText(ASSISTANT.url, 146, 79);
     // Icônes d'extensions.
     ctx.fillStyle = '#3a3f4a';
     rr(ctx, 1170, 64, 30, 30, 7);
@@ -321,14 +324,20 @@ export class Screen {
 
   drawReply(x, y, s, dots) {
     const ctx = this.ctx;
-    // Avatar générique de l'assistant.
-    const g = ctx.createLinearGradient(x, y, x + 36, y + 36);
-    g.addColorStop(0, '#6d7b92');
-    g.addColorStop(1, '#3c465a');
-    ctx.fillStyle = g;
+    // Avatar de l'assistant : son logo, ou un disque neutre.
     ctx.beginPath();
     ctx.arc(x + 18, y + 18, 18, 0, Math.PI * 2);
-    ctx.fill();
+    if (SHOW_BRAND) {
+      ctx.fillStyle = '#f4f2ee';
+      ctx.fill();
+      drawAssistantLogo(ctx, x + 18, y + 18, 24, '#14161b');
+    } else {
+      const g = ctx.createLinearGradient(x, y, x + 36, y + 36);
+      g.addColorStop(0, '#6d7b92');
+      g.addColorStop(1, '#3c465a');
+      ctx.fillStyle = g;
+      ctx.fill();
+    }
     const tx = x + 56;
     if (s.reply <= 0) {
       if (dots !== undefined && s.thinking) {
@@ -435,11 +444,12 @@ export class Screen {
       ctx.fillStyle = C.faint;
       ctx.font = `400 22px ${FONTS.body}`;
       ctx.textBaseline = 'middle';
-      ctx.fillText('Écrivez à l’assistant…', 388, H - 65);
+      ctx.fillText(ASSISTANT.placeholder, 388, H - 65);
+      const hasLogo = drawAssistantLogo(ctx, 740, 300, 64, C.text);
       ctx.fillStyle = C.soft;
       ctx.font = `300 44px ${FONTS.display}`;
       ctx.textAlign = 'center';
-      ctx.fillText('Que voulez-vous faire ?', 740, 380);
+      ctx.fillText('Que voulez-vous faire ?', 740, hasLogo ? 400 : 380);
       ctx.textAlign = 'left';
     }
     ctx.restore();

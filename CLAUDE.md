@@ -11,7 +11,7 @@ Auteur : Esteban Baigts (agence Elixyre). Le nom du moteur n'est pas final (fina
 - **Version 1** (`index.html`, `src/main.js`, `src/scene/`) : la muraille et la poterne. La caméra traverse la porte ; les données passent un voile et ressortent masquées. Première livraison : commit `8d9eb39`.
 - **Version 2** (`v2/index.html`, `src/v2/`) : l'histoire de Thomas. Un mardi soir, il colle la fiche d'une cliente dans un assistant IA et demande un mail. Sans Poterne, la fiche part en clair par la fenêtre jusqu'aux serveurs du service. On recommence avec Poterne : les données sont remplacées sur l'ordinateur avant l'envoi, seules des étiquettes partent, la table de correspondance reste sur place, le mail revient avec les vrais noms. Neuf étapes : 0 accueil, 1 demande, 2 mail rédigé, 3 départ des données, 4 installation, 5 remplacement avant l'envoi, 6 ce qui part, 7 retour en clair, 8 où on en est.
 - Les deux pages partagent `config.js` (`NAME`), les règles de contenu, le défilement, les panneaux, les étiquettes, le vol de caméra (`rig.js`, cadrages injectables) et les polices.
-- Ordinateur portable et assistant génériques, sans logo ni interface copiée d'une marque. Ordinateur plutôt que téléphone : l'extension ne fonctionne que dans Chrome sur ordinateur.
+- Écran de Thomas : ChatGPT (logo, nom, adresse chatgpt.com), à la demande d'Esteban ; la mise en page reste générique. Interrupteur dans `src/v2/brand.js` (`SHOW_BRAND`), ou build avec `VITE_HIDE_BRAND=1` pour une version sans marque. Usage de la marque à faire valider (règles d'OpenAI, relecture juridique). Ordinateur sans logo, plutôt que téléphone : l'extension ne fonctionne que dans Chrome sur ordinateur.
 
 ## État
 
@@ -52,7 +52,9 @@ Les références visuelles dépendent du rendu SwiftShader : les régénérer si
 ## Architecture
 
 - Un seul vol de caméra : `CatmullRomCurve3` (centripète) par les 8 points d'étape plus des points de passage (traversée de la porte, survol du mur). Orientation par `slerp` entre les quaternions de chaque point. Vitesse régulière par longueur d'arc entre deux étapes. Plateau de lecture à chaque étape (smootherstep).
-- La progression vient du scroll, lissée par un amortissement critique (SmoothDamp, 0,6 s).
+- Navigation par étapes (`src/ui/stepnav.js`) : un geste (molette, pavé tactile avec son inertie, glissé du doigt, flèches, Page suivante, Espace, Début/Fin) mène à l'étape voisine par un défilement animé de 0,76 s ; un geste pendant une animation enchaîne passé la moitié. La barre de défilement reste libre et se recale sur l'étape la plus proche à l'arrêt.
+- La progression vient du scroll, lissée par un amortissement critique (SmoothDamp, 0,3 s). Plateau de lecture court (0,1).
+- Transitions : les lignes d'un panneau arrivent et repartent en cascade (`--d`, `--ad`) ; le champ de vision s'ouvre légèrement pendant les déplacements de caméra.
 - Panneaux de texte fixes : opacité et décalage suivent la progression.
 - Étiquettes : HTML projeté depuis des points 3D, réduit avec la distance, retourné près du bord droit.
 - Flux : points calculés dans le shader (même chemin en JS pour les jetons). Ambre en clair côté intérieur, glace masqué après le voile ; `maskAmt` vaut 0 à l'étape « problème ». Le retour (la réponse) suit le chemin inverse et redevient clair.
@@ -84,7 +86,7 @@ Vérifiées par `tests/content.test.js`.
 - La liste des types repérés et le format des étiquettes (`[NOM_1]`, `[EMAIL_1]`…) : à aligner sur le vrai moteur.
 - Les cinq jalons de la feuille de route.
 - « Son code est public » (étape 4) : à garder seulement une fois le dépôt ouvert.
-- v2 : Thomas, la cliente et sa fiche sont fictifs ; l'écran de l'assistant est générique (« assistant.exemple ») ; le bandeau Poterne et la fenêtre d'installation sont des maquettes.
+- v2 : Thomas, la cliente et sa fiche sont fictifs ; le bandeau Poterne et la fenêtre d'installation sont des maquettes ; le logo ChatGPT est à valider.
 
 ## Décisions ouvertes
 

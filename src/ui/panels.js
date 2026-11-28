@@ -29,11 +29,11 @@ export class Panels {
     });
   }
 
-  update(progress, { mobile }) {
-    const travel = mobile ? 46 : 64;
+  update(progress, { mobile, reduced = false }) {
+    const travel = reduced ? 0 : mobile ? 30 : 40;
     this.steps.forEach((el, i) => {
       const d = progress - i;
-      const o = 1 - smoothstep(0.16, 0.42, Math.abs(d));
+      const o = 1 - smoothstep(0.2, 0.5, Math.abs(d));
       const y = -d * travel;
       const st = this.state[i];
       const vis = o > 0.005;
@@ -48,6 +48,9 @@ export class Panels {
       }
       if (Math.abs(y - st.y) > 0.2) {
         el.style.setProperty('--y', `${y.toFixed(1)}px`);
+        // Cascade : chaque ligne du panneau suit avec un léger retard.
+        el.style.setProperty('--d', reduced ? '0' : d.toFixed(3));
+        el.style.setProperty('--ad', Math.abs(d).toFixed(3));
         st.y = y;
       }
     });

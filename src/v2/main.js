@@ -10,6 +10,7 @@ import { CameraRig } from '../camera/rig.js';
 import { loadCanvasFonts } from '../scene/textures.js';
 import { Labels } from '../ui/labels.js';
 import { Panels } from '../ui/panels.js';
+import { StepNavigator } from '../ui/stepnav.js';
 import { playIntro, prepareIntro, skipIntro } from '../ui/intro.js';
 import { STEPS_V2 } from './content.js';
 import { KEYS_V2, PORTRAIT_V2 } from './keys.js';
@@ -74,11 +75,14 @@ async function boot() {
   });
 
   const rig = new CameraRig(world.camera, { keys: KEYS_V2, portrait: PORTRAIT_V2, stepCount: STEP_COUNT, parallax: 0.06, gateDamp: false, portraitFov: 14 });
-  const scroll = new ScrollProgress({ smoothTime: 0.6, reduced, count: STEP_COUNT });
+  const scroll = new ScrollProgress({ smoothTime: 0.3, reduced, count: STEP_COUNT });
+  // Un geste = une étape (pas en mode capture : le récit y est figé).
+  const nav = CAPTURE ? null : new StepNavigator({ count: STEP_COUNT, scroll, reduced: () => reduced });
   const panels = new Panels({
     count: STEP_COUNT,
     onGoto: (i) => {
-      window.scrollTo({ top: scroll.scrollFor(i), behavior: reduced ? 'auto' : 'smooth' });
+      if (nav) nav.goTo(i);
+      else window.scrollTo(0, scroll.scrollFor(i));
     },
   });
 
@@ -162,7 +166,7 @@ async function boot() {
     const t = CAPTURE ? 12 : 12 + elapsed;
 
     const p = forced !== null ? forced : scroll.update(dt);
-    let station = plateau(p, 0.2, STEP_COUNT - 1);
+    let station = plateau(p, 0.1, STEP_COUNT - 1);
     if (reduced && forced === null) {
       // Mouvement réduit : plans fixes, on coupe d'une étape à l'autre.
       const s = Math.round(p);
@@ -183,7 +187,7 @@ async function boot() {
     world.renderer.info.reset();
     world.render();
     const tr1 = performance.now();
-    panels.update(p, { mobile });
+    panels.update(p, { mobile, reduced });
     labels.update(world.camera, p, window.innerWidth, window.innerHeight);
     if (PERF) {
       const st = world.stats();
