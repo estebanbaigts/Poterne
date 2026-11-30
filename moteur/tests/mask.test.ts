@@ -84,4 +84,29 @@ describe('table de correspondance', () => {
     expect(mask('+44 (0)20 7946 0958, 0044 20 7946 0958, +44 20 7946 0958', table).text).toBe('[TEL_1], [TEL_1], [TEL_1]');
     expect(mask('0049 30 12345678 et +49 30 12345678', table).text).toBe('[TEL_2] et [TEL_2]');
   });
+  it('« Mme Lefèvre » et « Marie Lefèvre » : une seule étiquette, remise avec le nom complet', () => {
+    const table = new MappingTable();
+    const masked = mask('Destinataire : Mme Lefèvre (Marie Lefèvre).', table);
+    expect(masked.text).toBe('Destinataire : Mme [NOM_1] ([NOM_1]).');
+    expect(unmask('Bonjour Mme [NOM_1],', table).text).toBe('Bonjour Mme Marie Lefèvre,');
+    // Dans l'autre ordre aussi.
+    const t2 = new MappingTable();
+    expect(mask('Marie Lefèvre, dite Mme Lefèvre', t2).text).toBe('[NOM_1], dite Mme [NOM_1]');
+    expect(t2.valueFor('[NOM_1]')).toBe('Marie Lefèvre');
+  });
+
+  it('deux personnes du même nom : pas de rapprochement hasardeux', () => {
+    const table = new MappingTable();
+    expect(mask('Marie Lefèvre et Paul Lefèvre', table).text).toBe('[NOM_1] et [NOM_2]');
+    // « Mme Lefèvre » est ambigu : sa propre étiquette.
+    expect(mask('Mme Lefèvre', table).text).toBe('Mme [NOM_3]');
+  });
+
+  it('le rapprochement survit à la sauvegarde de la table', () => {
+    const table = new MappingTable();
+    mask('Mme Lefèvre (Marie Lefèvre)', table);
+    const reloaded = MappingTable.fromJSON(JSON.parse(JSON.stringify(table.toJSON())));
+    expect(mask('Rappeler Mme Lefèvre, puis Marie Lefèvre.', reloaded).text).toBe('Rappeler Mme [NOM_1], puis [NOM_1].');
+    expect(reloaded.size).toBe(1);
+  });
 });

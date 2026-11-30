@@ -6,10 +6,15 @@ import { KINDS, type Kind } from './types.ts';
 
 export interface Entry {
   kind: Kind;
-  /** Valeur telle qu'elle a été vue la première fois. */
+  /**
+   * Valeur remise en clair. Celle vue la première fois ; pour un nom, la
+   * forme la plus complète (« Marie Lefèvre » plutôt que « Lefèvre »).
+   */
   value: string;
   /** Étiquette envoyée à la place : « [NOM_1] ». */
   label: string;
+  /** Autres écritures rattachées à la même étiquette (formes canoniques). */
+  aliases?: string[];
 }
 
 export interface SerializedTable {
@@ -55,14 +60,56 @@ export class MappingTable {
 
   /** Étiquette d'une valeur, créée au besoin. */
   labelFor(kind: Kind, value: string): string {
-    const key = `${kind}:${canonical(kind, value)}`;
-    const found = this.byKey.get(key);
-    if (found) return found.label;
+    const canon = canonical(kind, value);
+    const key = `${kind}:${canon}`;
+    const found = this.byKey.get(key) ?? (kind === 'NOM' ? this.samePerson(canon, value) : undefined);
+    if (found) {
+      this.byKey.set(key, found);
+      return found.label;
+    }
     this.counters[kind] += 1;
     const entry: Entry = { kind, value: value.trim(), label: formatLabel(kind, this.counters[kind]) };
     this.byKey.set(key, entry);
     this.byLabel.set(entry.label, entry);
     return entry.label;
+  }
+
+  /**
+   * Un nom seul et un prénom + nom désignent la même personne quand il n'y
+   * a qu'un candidat : « Mme Lefèvre » puis « Marie Lefèvre » (ou l'inverse)
+   * reçoivent la même étiquette, remise en clair avec la forme complète.
+   * S'il y a deux personnes du même nom (Marie et Paul Lefèvre), « Mme
+   * Lefèvre » est ambigu : il garde son étiquette à lui.
+   */
+  private samePerson(canon: string, value: string): Entry | undefined {
+    const words = (c: string) => c.split(/[\s-]+/).filter(Boolean);
+    const mine = words(canon);
+    const names = [...this.byLabel.values()].filter((e) => e.kind === 'NOM');
+    const keyOf = (e: Entry) => canonical('NOM', e.value);
+    if (mine.length === 1) {
+      const fuller = names.filter((e) => words(keyOf(e)).length > 1 && words(keyOf(e)).includes(mine[0] ?? ''));
+      return fuller.length === 1 ? this.alias(fuller[0], canon) : undefined;
+    }
+    // Nom complet : rattache un nom seul déjà vu, s'il n'est pas déjà relié
+    // à une autre personne.
+    const shorter = names.filter((e) => {
+      const w = words(keyOf(e));
+      return w.length === 1 && mine.includes(w[0] ?? '');
+    });
+    const fullerSameName = names.filter((e) => {
+      const w = words(keyOf(e));
+      return w.length > 1 && w.some((x) => mine.includes(x));
+    });
+    const target = shorter.length === 1 && fullerSameName.length === 0 ? shorter[0] : undefined;
+    if (!target) return undefined;
+    target.aliases = [...(target.aliases ?? []), keyOf(target)];
+    target.value = value.trim();
+    return target;
+  }
+
+  private alias(entry: Entry | undefined, canon: string): Entry | undefined {
+    if (entry && !(entry.aliases ?? []).includes(canon)) entry.aliases = [...(entry.aliases ?? []), canon];
+    return entry;
   }
 
   /** Valeur d'une étiquette (forme tolérante : « [nom 1] » vaut « [NOM_1] »). */
@@ -96,8 +143,11 @@ export class MappingTable {
       const m = /_(\d+)\]$/.exec(e.label);
       const n = m ? Number(m[1]) : 0;
       const key = `${e.kind}:${canonical(e.kind, e.value)}`;
+      const aliases = Array.isArray(e.aliases) ? e.aliases.filter((a) => typeof a === 'string') : [];
       const entry: Entry = { kind: e.kind, value: e.value, label: formatLabel(e.kind, n) };
+      if (aliases.length > 0) entry.aliases = aliases;
       t.byKey.set(key, entry);
+      for (const a of aliases) t.byKey.set(`${e.kind}:${a}`, entry);
       t.byLabel.set(entry.label, entry);
       t.counters[e.kind] = Math.max(t.counters[e.kind], n);
     }
