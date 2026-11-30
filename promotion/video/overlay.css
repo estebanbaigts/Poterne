@@ -1,0 +1,47 @@
+/* Textes de la vidéo, posés sur la page v2 (le site n'est pas modifié). */
+html.promo #story, html.promo .rail, html.promo .skip { display: none !important; }
+html.promo { scrollbar-width: none; }
+html.promo::-webkit-scrollbar { display: none; }
+html.promo .scrim {
+  background: linear-gradient(0deg, rgba(6, 9, 19, 0.96) 0%, rgba(6, 9, 19, 0.85) 26%, rgba(6, 9, 19, 0) 46%);
+}
+#promo { position: fixed; inset: 0; z-index: 30; pointer-events: none; }
+#promo .dim { position: absolute; inset: 0; background: #060913; opacity: 0; z-index: 0; }
+.cap {
+  position: absolute; left: 30px; right: 30px; bottom: 40px; z-index: 1; opacity: 0;
+  color: var(--fg); font-family: var(--font-body);
+}
+.cap__eyebrow {
+  margin: 0 0 12px; font: 500 11px/1.4 var(--font-mono); letter-spacing: 0.16em; text-transform: uppercase;
+}
+.cap__eyebrow--clear { color: var(--clear); }
+.cap__eyebrow--mask { color: var(--mask); }
+.cap__title {
+  margin: 0; font: 500 33px/1.12 var(--font-display); letter-spacing: -0.01em; text-wrap: balance;
+}
+.cap__body { margin: 14px 0 0; font-size: 17px; line-height: 1.45; color: var(--fg-soft); text-wrap: pretty; }
+.cap__body strong { color: var(--fg); font-weight: 600; }
+.clear { color: var(--clear); font-family: var(--font-display); font-style: italic; font-size: 1.15em; }
+.mask {
+  color: var(--mask); font-family: var(--font-mono); font-size: 0.9em;
+  border: 1px solid rgba(154, 215, 255, 0.55); border-radius: 4px; padding: 1px 6px; background: rgba(154, 215, 255, 0.08);
+}
+.cap--carton, .cap--fin { top: 0; bottom: 0; display: flex; flex-direction: column; justify-content: center; }
+.cap--carton .cap__title { font-size: 34px; }
+.cap__list { list-style: none; margin: 22px 0 0; padding: 0; }
+.cap__list li {
+  position: relative; padding: 13px 0 13px 26px; border-top: 1px solid var(--line);
+  font-size: 18px; line-height: 1.4; color: var(--fg-soft);
+}
+.cap__list li::before { content: ''; position: absolute; left: 2px; top: 22px; width: 10px; height: 2px; background: var(--clear); }
+.cap--fin { align-items: center; text-align: center; }
+.cap--fin .cap__eyebrow { order: 2; margin: 18px 0 0; padding: 4px 10px; border: 1px solid rgba(154, 215, 255, 0.5); border-radius: 4px; }
+.cap__logo { order: 1; width: 64px; height: 64px; fill: none; stroke: var(--clear); stroke-width: 2.4; stroke-linecap: round; }
+.cap--fin .cap__title { order: 1; margin-top: 10px; font-size: 54px; }
+.cap--fin .cap__body { order: 3; font-size: 19px; margin-top: 20px; }
+.cap--fin .cap__foot { order: 4; margin: 34px 0 0; font: 500 12px/1.7 var(--font-mono); letter-spacing: 0.08em; color: var(--muted); }
+.cap__foot .small { font-size: 10px; opacity: 0.8; }
+html.promo .topbar::before {
+  content: ''; position: fixed; left: 0; right: 0; top: 0; height: 96px; z-index: -1;
+  background: linear-gradient(180deg, rgba(6, 9, 19, 0.85), rgba(6, 9, 19, 0));
+}
