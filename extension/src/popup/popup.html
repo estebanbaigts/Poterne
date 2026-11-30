@@ -1,0 +1,47 @@
+<!doctype html>
+<html lang="fr">
+  <head>
+    <meta charset="utf-8" />
+    <title>Poterne</title>
+    <link rel="stylesheet" href="ui.css" />
+  </head>
+  <body class="popup">
+    <main>
+      <header class="head">
+        <img src="icons/icon-32.png" alt="" width="22" height="22" />
+        <h1 data-name>Poterne</h1>
+        <span class="pill">Prototype</span>
+      </header>
+
+      <section class="card" aria-labelledby="site-title">
+        <h2 id="site-title">Ce site</h2>
+        <div class="status"><span class="dot" id="dot"></span><p id="site-status">…</p></div>
+        <div class="actions"><button type="button" id="toggle" hidden></button></div>
+      </section>
+
+      <section class="card" aria-labelledby="table-title">
+        <div class="row">
+          <h2 id="table-title">Table de correspondance</h2>
+          <span class="count" id="count">0</span>
+        </div>
+        <p class="muted">Sur cet ordinateur, pour cette session. Effacée à la fermeture du navigateur.</p>
+        <ul class="entries" id="entries"></ul>
+        <div class="actions">
+          <button type="button" id="reveal">Afficher les valeurs</button>
+          <button type="button" id="clear" class="danger">Vider la table</button>
+        </div>
+      </section>
+
+      <section class="limits" aria-labelledby="limits-title">
+        <h2 id="limits-title">Limites</h2>
+        <ul id="limits"></ul>
+      </section>
+
+      <footer class="bar">
+        <button type="button" class="link" id="options">Réglages</button>
+        <span id="version"></span>
+      </footer>
+    </main>
+    <script src="popup.js"></script>
+  </body>
+</html>

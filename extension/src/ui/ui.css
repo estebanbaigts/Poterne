@@ -1,0 +1,68 @@
+/* Pages de l'extension (fenêtre et réglages). Même palette que le site :
+   nuit, ambre pour ce qui est en clair, glace pour ce qui est masqué. */
+:root {
+  --night: #0b111d;
+  --panel: #121b2b;
+  --line: rgba(152, 161, 182, 0.22);
+  --fg: #ece6da;
+  --soft: rgba(236, 230, 218, 0.78);
+  --muted: #98a1b6;
+  --clear: #ffb35c;
+  --mask: #9ad7ff;
+  --danger: #ff8a7a;
+  --font: system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
+  --mono: ui-monospace, 'SF Mono', Menlo, Consolas, monospace;
+  color-scheme: dark;
+}
+* { box-sizing: border-box; }
+html, body { margin: 0; background: var(--night); color: var(--fg); font: 14px/1.5 var(--font); }
+h1, h2 { margin: 0; font-weight: 600; }
+h1 { font-size: 17px; letter-spacing: 0.01em; }
+h2 { font-size: 12px; letter-spacing: 0.08em; text-transform: uppercase; color: var(--muted); }
+p { margin: 0; }
+ul { margin: 0; padding: 0; list-style: none; }
+button {
+  font: 500 13px/1 var(--font); color: var(--fg); background: rgba(255, 255, 255, 0.06);
+  border: 1px solid var(--line); border-radius: 8px; padding: 8px 12px; cursor: pointer;
+}
+button:hover { background: rgba(255, 255, 255, 0.1); }
+button:focus-visible, input:focus-visible, textarea:focus-visible { outline: 2px solid var(--mask); outline-offset: 2px; }
+button.primary { background: rgba(154, 215, 255, 0.16); border-color: rgba(154, 215, 255, 0.5); color: var(--mask); }
+button.danger { color: var(--danger); }
+button.link { background: none; border: 0; padding: 0; color: var(--mask); text-decoration: underline; text-underline-offset: 3px; }
+.head { display: flex; align-items: center; gap: 10px; }
+.pill { font: 600 10px/1 var(--mono); letter-spacing: 0.1em; text-transform: uppercase; color: var(--mask); border: 1px solid rgba(154, 215, 255, 0.4); border-radius: 4px; padding: 4px 6px 3px; }
+.mono { font-family: var(--mono); }
+.label { font: 600 12px var(--mono); color: var(--mask); }
+.value { color: var(--clear); overflow-wrap: anywhere; }
+.muted { color: var(--muted); }
+
+/* Fenêtre */
+body.popup { width: 360px; }
+.popup main { display: grid; gap: 14px; padding: 14px 16px 16px; }
+.card { display: grid; gap: 10px; padding: 12px; border: 1px solid var(--line); border-radius: 12px; background: var(--panel); }
+.status { display: flex; align-items: center; gap: 8px; }
+.dot { width: 8px; height: 8px; border-radius: 50%; background: var(--muted); flex: none; }
+.dot.on { background: var(--mask); box-shadow: 0 0 10px var(--mask); }
+.dot.paused { background: var(--clear); }
+.row { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+.count { font: 600 12px var(--mono); color: var(--mask); }
+.entries { display: grid; gap: 4px; max-height: 190px; overflow: auto; }
+.entries li { display: grid; grid-template-columns: auto 1fr; gap: 10px; align-items: baseline; padding: 6px 8px; border-radius: 8px; background: rgba(255, 255, 255, 0.03); }
+.entries .value.hidden { filter: blur(5px); user-select: none; }
+.empty { color: var(--muted); font-size: 13px; }
+.actions { display: flex; gap: 8px; flex-wrap: wrap; }
+.limits li { color: var(--soft); font-size: 12.5px; padding-left: 14px; position: relative; }
+.limits li::before { content: '–'; position: absolute; left: 0; color: var(--muted); }
+footer.bar { display: flex; justify-content: space-between; align-items: center; color: var(--muted); font-size: 12px; }
+
+/* Réglages */
+body.options main { max-width: 680px; margin: 0 auto; padding: 32px 20px 48px; display: grid; gap: 24px; }
+.options section { display: grid; gap: 10px; padding: 16px; border: 1px solid var(--line); border-radius: 14px; background: var(--panel); }
+.options label.choice { display: flex; gap: 10px; align-items: flex-start; cursor: pointer; }
+.options label.choice input { margin-top: 3px; accent-color: var(--mask); }
+.options .grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 8px; }
+.options textarea { width: 100%; min-height: 120px; resize: vertical; padding: 10px; border-radius: 10px; border: 1px solid var(--line); background: var(--night); color: var(--fg); font: 13px/1.5 var(--mono); }
+.saved { color: var(--mask); font-size: 12px; opacity: 0; transition: opacity 0.2s; }
+.saved.on { opacity: 1; }
+@media (prefers-reduced-motion: reduce) { .saved { transition: none; } }

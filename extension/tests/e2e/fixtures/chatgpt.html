@@ -1,0 +1,78 @@
+<!doctype html>
+<html lang="fr">
+  <head>
+    <meta charset="utf-8" />
+    <title>Page d'essai (structure de chatgpt.com)</title>
+    <style>
+      body { font: 15px system-ui; margin: 0; padding: 24px 24px 160px; background: #212121; color: #ececec; }
+      article { margin: 12px 0; }
+      [data-message-author-role="user"] { background: #303030; padding: 10px 14px; border-radius: 16px; max-width: 70%; margin-left: auto; }
+      form { position: fixed; left: 24px; right: 24px; bottom: 24px; display: flex; gap: 8px; }
+      #prompt-textarea { flex: 1; min-height: 48px; padding: 12px; border-radius: 20px; background: #303030; outline: none; white-space: pre-wrap; }
+    </style>
+  </head>
+  <body>
+    <!-- Reproduit la structure utile de chatgpt.com : zone de saisie
+         ProseMirror (#prompt-textarea), bouton d'envoi, messages marqués
+         data-message-author-role, bouton « Copier » de la réponse. -->
+    <main id="thread"></main>
+    <form onsubmit="return false">
+      <div id="prompt-textarea" class="ProseMirror" contenteditable="true"><p><br /></p></div>
+      <button type="button" id="composer-submit-button" data-testid="send-button">Envoyer</button>
+    </form>
+    <script>
+      const composer = document.getElementById('prompt-textarea');
+      const thread = document.getElementById('thread');
+      window.sent = [];
+
+      function add(role, text) {
+        const turn = document.createElement('article');
+        turn.setAttribute('data-testid', 'conversation-turn-' + thread.children.length);
+        const msg = document.createElement('div');
+        msg.setAttribute('data-message-author-role', role);
+        const body = document.createElement('div');
+        body.className = 'markdown';
+        body.textContent = text;
+        msg.appendChild(body);
+        turn.appendChild(msg);
+        if (role === 'assistant') {
+          const copy = document.createElement('button');
+          copy.setAttribute('data-testid', 'copy-turn-action-button');
+          copy.textContent = 'Copier';
+          // Comme le site : copie le texte reçu, étiquettes comprises.
+          copy.addEventListener('click', () => navigator.clipboard.writeText(window.lastReply));
+          turn.appendChild(copy);
+        }
+        thread.appendChild(turn);
+        return body;
+      }
+
+      function send() {
+        const text = composer.innerText.trim();
+        if (!text) return;
+        window.sent.push(text);
+        add('user', text);
+        composer.innerHTML = '<p><br></p>';
+        // Réponse simulée, écrite en flux : l'assistant reprend les étiquettes.
+        const find = (p) => (text.match(new RegExp('\\[' + p + '_\\d+\\]')) || ['(inconnu)'])[0];
+        const reply = 'Bonjour ' + find('NOM') + ',\nNous vous remboursons sur le compte ' + find('IBAN') + '.\nUne question ? Écrivez à ' + find('EMAIL') + '.';
+        window.lastReply = reply;
+        const body = add('assistant', '');
+        let i = 0;
+        const timer = setInterval(() => {
+          i = Math.min(reply.length, i + 7);
+          body.textContent = reply.slice(0, i);
+          if (i >= reply.length) clearInterval(timer);
+        }, 25);
+      }
+
+      composer.addEventListener('keydown', (e) => {
+        if (e.key === 'Enter' && !e.shiftKey) {
+          e.preventDefault();
+          send();
+        }
+      });
+      document.getElementById('composer-submit-button').addEventListener('click', send);
+    </script>
+  </body>
+</html>

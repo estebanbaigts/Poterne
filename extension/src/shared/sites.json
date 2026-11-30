@@ -1,0 +1,12 @@
+[
+  {
+    "id": "chatgpt",
+    "name": "ChatGPT",
+    "matches": ["https://chatgpt.com/*", "https://chat.openai.com/*"],
+    "script": "content-chatgpt.js",
+    "status": "actif"
+  },
+  { "id": "claude", "name": "Claude", "matches": ["https://claude.ai/*"], "status": "prévu" },
+  { "id": "gemini", "name": "Gemini", "matches": ["https://gemini.google.com/*"], "status": "prévu" },
+  { "id": "lechat", "name": "Le Chat", "matches": ["https://chat.mistral.ai/*"], "status": "prévu" }
+]

@@ -1,0 +1,9 @@
+{
+  "extends": "./tsconfig.json",
+  "compilerOptions": {
+    "types": ["chrome", "node"],
+    "allowJs": true,
+    "checkJs": false
+  },
+  "include": ["src", "tests", "playwright.config.ts", "vitest.config.ts", "../site/src/content.js"]
+}

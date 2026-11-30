@@ -1,0 +1,47 @@
+<!doctype html>
+<html lang="fr">
+  <head>
+    <meta charset="utf-8" />
+    <title>Réglages · Poterne</title>
+    <link rel="stylesheet" href="ui.css" />
+  </head>
+  <body class="options">
+    <main>
+      <header class="head">
+        <img src="icons/icon-48.png" alt="" width="28" height="28" />
+        <h1><span data-name>Poterne</span> · Réglages</h1>
+        <span class="saved" id="saved" role="status">Enregistré</span>
+      </header>
+
+      <section aria-labelledby="send-title">
+        <h2 id="send-title">Avant l’envoi</h2>
+        <label class="choice">
+          <input type="radio" name="send" value="review" id="send-review" />
+          <span><strong>Relire puis envoyer</strong> (conseillé). Les données sont remplacées dans la zone de saisie ; vous vérifiez, puis vous appuyez de nouveau sur Entrée.</span>
+        </label>
+        <label class="choice">
+          <input type="radio" name="send" value="direct" id="send-direct" />
+          <span><strong>Envoyer directement</strong> après le remplacement.</span>
+        </label>
+      </section>
+
+      <section aria-labelledby="kinds-title">
+        <h2 id="kinds-title">Données repérées</h2>
+        <div class="grid" id="kinds"></div>
+      </section>
+
+      <section aria-labelledby="names-title">
+        <h2 id="names-title">Noms à toujours masquer</h2>
+        <p class="muted">Un nom ou un terme par ligne : clients, projets, sociétés. Cette liste reste sur cet ordinateur.</p>
+        <textarea id="names" spellcheck="false" aria-labelledby="names-title"></textarea>
+      </section>
+
+      <section aria-labelledby="about-title">
+        <h2 id="about-title">Ce que fait l’extension</h2>
+        <p>Avant l’envoi, elle remplace sur cet ordinateur les données qu’elle reconnaît par des étiquettes, comme <span class="label">[NOM_1]</span>. La table qui relie les étiquettes aux vraies valeurs reste sur cet ordinateur et s’efface à la fermeture du navigateur. Dans la réponse, elle remet les vraies valeurs à l’affichage.</p>
+        <ul class="limits" id="limits"></ul>
+      </section>
+    </main>
+    <script src="options.js"></script>
+  </body>
+</html>
