@@ -21,6 +21,6 @@
 
 ## Publication LinkedIn
 - [ ] Téléverser `poterne-linkedin.mp4` comme vidéo native (pas un lien), 1080x1350, sans son.
-- [ ] Choisir une vignette : l'image du plan 6 (étiquettes à l'écran) ou le carton final.
+- [ ] Choisir une vignette : `vignette.jpg` (plan 6, étiquettes à l’écran) ou le carton final.
 - [ ] Ajouter les sous-titres n'est pas nécessaire : tout le propos est écrit à l'écran.
 - [ ] Programmer pour 8 h (heure de Paris), ou publier à la main.

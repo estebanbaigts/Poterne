@@ -3,6 +3,7 @@
 Publication LinkedIn du mardi 1er décembre 2026, 8 h (heure de Paris).
 
 - `poterne-linkedin.mp4` : vidéo 1080x1350, 30 i/s, 60 s, sans son.
+- `vignette.jpg` : image de couverture (plan 6).
 - `script-video.md` : script plan par plan.
 - `texte-linkedin.md` : texte de la publication et deux variantes.
 - `verifications.md` : à cocher avant de publier.
