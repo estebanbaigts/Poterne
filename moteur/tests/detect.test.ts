@@ -28,8 +28,31 @@ describe('téléphones', () => {
     ['+33 (0)6 12 34 56 78'],
     ['0033 6 12 34 56 78'],
     ['+44 20 7946 0958'],
+    ['+44 (0)20 7946 0958'],
+    ['0044 20 7946 0958'],
+    ['+1 (415) 555-0132'],
+    ['+1-415-555-0132'],
+    ['+49 30 12345678'],
+    ['0049 30 12345678'],
+    ['+32 470 12 34 56'],
+    ['+41 79 123 45 67'],
+    ['+351 912 345 678'],
+    ['+212 6 12 34 56 78'],
+    ['+34 612 34 56 78'],
+    ['+39 06 1234 5678'],
   ])('%s', (tel) => {
     expect(found(`Appelez le ${tel} demain.`, 'TEL')).toEqual([`TEL:${tel}`]);
+  });
+  it.each([
+    ['(ou +33 6 12 34 56 78).', 'TEL:+33 6 12 34 56 78'],
+    ['(+44 20 7946 0958)', 'TEL:+44 20 7946 0958'],
+    ['(06 12 34 56 78)', 'TEL:06 12 34 56 78'],
+    ['tél. +1 (415) 555-0132)', 'TEL:+1 (415) 555-0132'],
+  ])('parenthèses autour : %s', (text, expected) => {
+    expect(found(text, 'TEL')).toEqual([expected]);
+  });
+  it('ignore un nombre qui commence par 00 sans séparateur', () => {
+    expect(found('Référence 00123456789.', 'TEL')).toEqual([]);
   });
   it('ignore les nombres trop courts et les dates', () => {
     expect(found('Le 12/03/2024, montant 1234 €, code 06 12.', 'TEL')).toEqual([]);

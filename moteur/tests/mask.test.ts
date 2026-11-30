@@ -74,4 +74,14 @@ describe('table de correspondance', () => {
     expect(MappingTable.fromJSON(null).size).toBe(0);
     expect(MappingTable.fromJSON({ version: 2 } as never).size).toBe(0);
   });
+  it('numéro entre parenthèses : la parenthèse fermante reste', () => {
+    const table = new MappingTable();
+    expect(mask('Tél. 06 12 34 56 78 (ou +33 6 12 34 56 78).', table).text).toBe('Tél. [TEL_1] (ou [TEL_1]).');
+  });
+
+  it('même numéro international sous plusieurs formes, même étiquette', () => {
+    const table = new MappingTable();
+    expect(mask('+44 (0)20 7946 0958, 0044 20 7946 0958, +44 20 7946 0958', table).text).toBe('[TEL_1], [TEL_1], [TEL_1]');
+    expect(mask('0049 30 12345678 et +49 30 12345678', table).text).toBe('[TEL_2] et [TEL_2]');
+  });
 });
