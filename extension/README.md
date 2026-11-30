@@ -40,6 +40,7 @@ Puis dans Chrome : `chrome://extensions`, activer le **mode développeur**, **Ch
 - C'est de la pseudonymisation. Le reste du texte part tel quel.
 - Les PDF et les images ne sont pas masqués.
 - Chrome sur ordinateur seulement.
+- Mails rédigés par ChatGPT dans son bloc d'écriture (éditeur modifiable) : ils gardent les étiquettes à l'écran, car le site peut enregistrer ce que contient l'éditeur. Le bouton « Copier » du bloc donne le mail en clair ; « Ouvrir dans la messagerie » l'ouvre avec les étiquettes.
 - Les sélecteurs de chatgpt.com changent avec le site : `src/content/sites/chatgpt.ts` est à revérifier à chaque mise à jour.
 
 ## Organisation

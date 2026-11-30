@@ -108,7 +108,7 @@ Vérifiées par `site/tests/content.test.js` et, pour les textes de l'extension,
 - Extension : le service worker est le seul à écrire la table (file d'attente, `chrome.storage.session`, effacée à la fermeture du navigateur) ; réglages dans `chrome.storage.local`. Le script de contenu retient l'envoi (Entrée ou bouton, en capture) si le message contient des données, demande le masquage au service worker, réécrit la zone de saisie (collage simulé, puis `insertText`), affiche un bandeau (Shadow DOM). Par défaut l'utilisateur relit puis renvoie ; option « envoyer directement ». Remise en clair à l'affichage : texte des nœuds modifié sans toucher à la structure, surlignage par l'API CSS Highlights (ambre dans les réponses, bleu pour les étiquettes des messages envoyés). Le bouton « Copier » du site recopie la réponse en clair.
 - Sites : `extension/src/shared/sites.json` (ChatGPT actif ; Claude, Gemini, Le Chat prévus). Un adaptateur par site dans `extension/src/content/sites/` : les sélecteurs de chatgpt.com sont à revérifier quand le site change.
 - Autorisations : `storage`, `activeTab`. Aucun appel réseau.
-- Tests : moteur (Vitest, 39 cas), extension (Vitest + happy-dom ; Playwright avec l'extension chargée dans Chromium, chatgpt.com servi par `extension/tests/e2e/fixtures/chatgpt.html`, qui reproduit la structure du site relevée en novembre 2026). Premier essai sur le vrai chatgpt.com (connecté) le 30 novembre 2026 : adaptateur revu d'après la structure relevée ; libellé du bouton d'envoi et remise en clair dans le bloc d'écriture encore à confirmer sur le site.
+- Tests : moteur (Vitest, 39 cas), extension (Vitest + happy-dom ; Playwright avec l'extension chargée dans Chromium, chatgpt.com servi par `extension/tests/e2e/fixtures/chatgpt.html`, qui reproduit la structure du site relevée en novembre 2026). Premier essai sur le vrai chatgpt.com (connecté) le 30 novembre 2026 : adaptateur revu d'après la structure relevée ; remplacement avant l'envoi vérifié (Entrée) ; libellé du bouton d'envoi et « Copier » du bloc d'écriture encore à confirmer. Les zones modifiables (bloc d'écriture des mails) ne sont jamais réécrites : le site peut les enregistrer.
 
 ```
 npm test                     # racine : moteur, extension, contenu du site
@@ -126,7 +126,7 @@ npm run pack -w extension    # extension/poterne-<version>.zip
 
 ## Suite
 
-1. Finir l'essai sur le vrai chatgpt.com (bouton d'envoi, bloc d'écriture, « Copier ») ; puis Claude, Gemini, Le Chat.
+1. Finir l'essai sur le vrai chatgpt.com (bouton d'envoi, « Copier » du bloc d'écriture) ; puis Claude, Gemini, Le Chat.
 2. Voir le site sur un vrai GPU et sur un téléphone milieu de gamme ; ajuster les paliers.
 3. Remplacer les contenus provisoires, faire relire les textes (site et extension).
 4. Captures de référence du site dans la CI, sur une image Docker fixe.

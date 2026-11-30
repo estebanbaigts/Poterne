@@ -11,8 +11,7 @@ import type { SiteAdapter } from './sites/types.ts';
 
 const CLEAR = 'poterne-clair';
 const LABEL = 'poterne-etiquette';
-const IGNORE = 'script, style, textarea, input, [data-poterne-ui]';
-const EDITABLE = '[contenteditable="true"]';
+const IGNORE = 'script, style, textarea, input, [contenteditable]:not([contenteditable="false"]), [data-poterne-ui]';
 
 interface Done {
   text: string;
@@ -20,19 +19,17 @@ interface Done {
 }
 
 /**
- * Nœuds de texte d'un message. Les zones modifiables sont laissées de côté,
- * sauf dans les réponses (allowEditable) : ChatGPT y affiche les mails rédigés
- * dans un bloc d'écriture modifiable. On n'y touche pas pendant que
- * l'utilisateur écrit dedans.
+ * Nœuds de texte d'un message. On ne touche jamais une zone modifiable
+ * (zone de saisie, bloc d'écriture des mails rédigés par ChatGPT) : son
+ * contenu appartient à l'éditeur du site, qui peut l'enregistrer chez le
+ * service. Y écrire les vraies valeurs les ferait partir.
  */
-function textNodes(root: Node, allowEditable: boolean): Text[] {
+function textNodes(root: Node): Text[] {
   const out: Text[] = [];
   const walker = document.createTreeWalker(root, NodeFilter.SHOW_TEXT, {
     acceptNode(n) {
       const p = n.parentElement;
       if (!p || p.closest(IGNORE)) return NodeFilter.FILTER_REJECT;
-      const editable = p.closest(EDITABLE);
-      if (editable && (!allowEditable || editable.contains(document.activeElement))) return NodeFilter.FILTER_REJECT;
       return n.nodeValue && n.nodeValue.length > 2 ? NodeFilter.FILTER_ACCEPT : NodeFilter.FILTER_SKIP;
     },
   });
@@ -59,7 +56,7 @@ export function processMessage(
 ): { clear: Range[]; labels: Range[] } {
   const clear: Range[] = [];
   const labels: Range[] = [];
-  for (const node of textNodes(message, role === 'assistant')) {
+  for (const node of textNodes(message)) {
     const data = node.nodeValue ?? '';
     if (role === 'assistant') {
       const prev = memo.get(node);

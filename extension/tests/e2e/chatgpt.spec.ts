@@ -166,16 +166,21 @@ test('la fenêtre montre la table et la vide', async ({ context, extensionId, pa
 test('un mail rédigé dans la réponse ne détourne pas la zone de saisie', async ({ page }) => {
   // Sur le vrai site, le bloc d'écriture (mail rédigé) est lui aussi un
   // éditeur ProseMirror : l'extension le prenait pour la zone de saisie et
-  // laissait partir le message suivant en clair.
+  // laissait partir le message suivant en clair. Il ne doit pas non plus
+  // recevoir les vraies valeurs.
   await page.evaluate(() => ((window as unknown as { writingBlock: boolean }).writingBlock = true));
   await typeInComposer(page, 'Rédige un mail pour Paul Martin, paul.martin@example.com.');
   await page.keyboard.press('Enter');
   await expect(page.locator(COMPOSER)).toHaveText('Rédige un mail pour [NOM_1], [EMAIL_1].');
   await expect(page.locator('[data-poterne-ui]')).toHaveCount(1);
   await page.keyboard.press('Enter');
+  // Le bloc d'écriture est un éditeur que le site peut enregistrer : on n'y
+  // écrit jamais les vraies valeurs, il garde les étiquettes.
   const block = page.locator('[data-testid="chatgpt-writing-block"] .ProseMirror');
-  await expect(block).toContainText('Bonjour Paul Martin');
-  await expect(block).toContainText('Écrivez à paul.martin@example.com.');
+  await expect(block).toContainText('Écrivez à [EMAIL_1].');
+  await page.waitForTimeout(500);
+  await expect(block).toContainText('Bonjour [NOM_1],');
+  await expect(block).not.toContainText('Paul Martin');
 
   // « Copier » du bloc : le mail seul, en clair.
   await page.locator('[data-testid="chatgpt-writing-block"] button[aria-label="Copier"]').click();
