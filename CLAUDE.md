@@ -1,12 +1,25 @@
-# Projet Poterne : site prototype 3D
+# Projet Poterne
 
 ## Objectif
 
-Site vitrine en Three.js, avec une caméra qui traverse une muraille au scroll, pour **Poterne** (nom de travail).
-Poterne est une extension Chrome open source. Elle remplace en local les données sensibles avant l'envoi à ChatGPT, Claude, Gemini ou Le Chat, puis les remet en clair dans la réponse.
-Auteur : Esteban Baigts (agence Elixyre). Le nom du moteur n'est pas final (finalistes : Poterne, Azaël, Vigie). Il tient dans la constante `NAME` de `src/config.js`.
+**Poterne** (nom de travail) est une extension Chrome open source. Elle remplace en local les données sensibles avant l'envoi à ChatGPT, Claude, Gemini ou Le Chat, puis les remet en clair dans la réponse.
+Auteur : Esteban Baigts (agence Elixyre). Le nom n'est pas final (finalistes : Poterne, Azaël, Vigie). Il tient dans `marque.json`, à la racine, lu par le site (`site/src/config.js`, constante `NAME`) et par l'extension (`extension/src/shared/brand.ts`, manifest généré).
 
-## Deux versions
+## Organisation du dépôt
+
+Espaces de travail npm, un seul `node_modules` à la racine :
+
+- `moteur/` : repérage, remplacement par des étiquettes, remise en clair (TypeScript, sans réseau ni DOM). Voir `moteur/README.md`.
+- `extension/` : extension Chrome Manifest V3 (TypeScript, esbuild). Voir `extension/README.md`.
+- `site/` : site vitrine Three.js (Vite). Le reste de ce fichier, jusqu'à « Moteur et extension », le décrit ; ses chemins sont relatifs à `site/`.
+- `marque.json` : nom de travail. `tsconfig.base.json` : réglages TypeScript communs. `.github/workflows/ci.yml` : vérifications.
+
+## Conventions
+
+- Commits et envois au nom d'Esteban, identité GitHub `Esteban <91676362+estebanbaigts@users.noreply.github.com>` (réglée dans la config git locale). Pas de ligne `Co-Authored-By` ni `Claude-Session` dans les messages.
+- Textes, commentaires et messages de commit en français.
+
+## Site : deux versions
 
 - **Version 1** (`index.html`, `src/main.js`, `src/scene/`) : la muraille et la poterne. La caméra traverse la porte ; les données passent un voile et ressortent masquées. Première livraison : premier commit de la branche, « Site prototype 3D de Poterne ».
 - **Version 2** (`v2/index.html`, `src/v2/`) : l'histoire de Thomas. Un mardi soir, il colle la fiche d'une cliente dans un assistant IA et demande un mail. Sans Poterne, la fiche part en clair par la fenêtre jusqu'aux serveurs du service. On recommence avec Poterne : les données sont remplacées sur l'ordinateur avant l'envoi, seules des étiquettes partent, la table de correspondance reste sur place, le mail revient avec les vrais noms. Neuf étapes : 0 accueil, 1 demande, 2 mail rédigé, 3 départ des données, 4 installation, 5 remplacement avant l'envoi, 6 ce qui part, 7 retour en clair, 8 où on en est.
@@ -19,10 +32,11 @@ Auteur : Esteban Baigts (agence Elixyre). Le nom du moteur n'est pas final (fina
 - Vu dans Chromium (Playwright, WebGL logiciel SwiftShader). Captures de référence des étapes des deux versions (8 + 9) en 1440x900 et 390x844 dans `tests/__screenshots__/`.
 - Pas encore vu sur un vrai GPU ni sur un vrai téléphone.
 
-## Commandes
+## Commandes du site
+
+À lancer dans `site/` (ou depuis la racine avec `-w site`).
 
 ```
-npm install
 npm run dev                 # serveur de développement
 npm run build               # build dans dist/
 npm test                    # règles de contenu (node:test)
@@ -72,21 +86,37 @@ Les références visuelles dépendent du rendu SwiftShader : les régénérer si
 
 ## Règles de contenu (issues du cahier des charges V1)
 
-Vérifiées par `tests/content.test.js`.
+Vérifiées par `site/tests/content.test.js` et, pour les textes de l'extension, par `extension/tests/unit/content-rules.test.ts`.
 
 - Ne jamais écrire « anonyme », « conforme au RGPD », « rien ne peut fuiter », « sécurisé » ni « audité ».
 - On peut écrire : remplace en local les données qu'elle reconnaît avant l'envoi ; la table de correspondance reste sur votre appareil ; le code est public.
 - Toujours montrer les limites : elle peut rater une donnée, c'est de la pseudonymisation, les PDF et les images ne sont pas masqués, Chrome sur ordinateur seulement, quatre sites.
 - Aucun chiffre sans source. Les textes sont à faire relire par un juriste avant publication.
-- Les boutons d'installation restent désactivés tant que l'extension n'existe pas.
+- Les boutons d'installation du site restent désactivés tant que l'extension n'est pas publiée sur le Chrome Web Store.
 
 ## Contenus provisoires (à valider)
 
 - Les trois offres (Extension, Équipe, Intégration) et leurs phrases : inventées pour la maquette.
-- La liste des types repérés et le format des étiquettes (`[NOM_1]`, `[EMAIL_1]`…) : à aligner sur le vrai moteur.
+- Types repérés et format des étiquettes : définis par `moteur/` (`[NOM_1]`, `[EMAIL_1]`, `[TEL_1]`, `[ADRESSE_1]`, `[IBAN_1]`, `[SECU_1]`) ; le site doit rester aligné.
 - Les cinq jalons de la feuille de route.
 - « Son code est public » (étape 4) : à garder seulement une fois le dépôt ouvert.
 - v2 : Thomas, la cliente et sa fiche sont fictifs ; le bandeau Poterne et la fenêtre d'installation sont des maquettes ; le logo ChatGPT est à valider.
+
+## Moteur et extension
+
+- Moteur (`moteur/src`) : un détecteur par type (`detecteurs/`), résolution des chevauchements par priorité (e-mail, IBAN, sécurité sociale, téléphone, adresse, nom), `MappingTable` (même valeur, même étiquette ; formes canoniques), `mask` / `unmask` (remise en clair tolérante : `[nom 1]`, `[ NOM-1 ]`). Noms : civilité + nom, prénom connu (`detecteurs/prenoms.ts`) + nom, NOM en capitales + prénom, liste de l'utilisateur. Un prénom seul n'est pas masqué.
+- Extension : le service worker est le seul à écrire la table (file d'attente, `chrome.storage.session`, effacée à la fermeture du navigateur) ; réglages dans `chrome.storage.local`. Le script de contenu retient l'envoi (Entrée ou bouton, en capture) si le message contient des données, demande le masquage au service worker, réécrit la zone de saisie (collage simulé, puis `insertText`), affiche un bandeau (Shadow DOM). Par défaut l'utilisateur relit puis renvoie ; option « envoyer directement ». Remise en clair à l'affichage : texte des nœuds modifié sans toucher à la structure, surlignage par l'API CSS Highlights (ambre dans les réponses, bleu pour les étiquettes des messages envoyés). Le bouton « Copier » du site recopie la réponse en clair.
+- Sites : `extension/src/shared/sites.json` (ChatGPT actif ; Claude, Gemini, Le Chat prévus). Un adaptateur par site dans `extension/src/content/sites/` : les sélecteurs de chatgpt.com sont à revérifier quand le site change.
+- Autorisations : `storage`, `activeTab`. Aucun appel réseau.
+- Tests : moteur (Vitest, 39 cas), extension (Vitest + happy-dom ; Playwright avec l'extension chargée dans Chromium, chatgpt.com servi par `extension/tests/e2e/fixtures/chatgpt.html`, qui reproduit la structure du site). Pas encore essayée sur le vrai chatgpt.com.
+
+```
+npm test                     # racine : moteur, extension, contenu du site
+npm run typecheck
+npm run build                # extension/dist et site/dist
+npm run extension:e2e        # build + Playwright
+npm run pack -w extension    # extension/poterne-<version>.zip
+```
 
 ## Décisions ouvertes
 
@@ -96,6 +126,7 @@ Vérifiées par `tests/content.test.js`.
 
 ## Suite
 
-1. Voir le site sur un vrai GPU et sur un téléphone milieu de gamme ; ajuster les paliers.
-2. Remplacer les contenus provisoires, faire relire les textes.
-3. CI : `npm test` et `npm run build` ; captures de référence sur une image Docker fixe.
+1. Essayer l'extension sur le vrai chatgpt.com (connecté) et ajuster l'adaptateur ; puis Claude, Gemini, Le Chat.
+2. Voir le site sur un vrai GPU et sur un téléphone milieu de gamme ; ajuster les paliers.
+3. Remplacer les contenus provisoires, faire relire les textes (site et extension).
+4. Captures de référence du site dans la CI, sur une image Docker fixe.

@@ -1,17 +1,27 @@
-# Poterne · site prototype 3D
+# Poterne
 
-Site vitrine en Three.js de **Poterne**, extension Chrome open source qui remplace sur votre appareil les données sensibles qu'elle reconnaît avant l'envoi à ChatGPT, Claude, Gemini , etc.., puis les remet en clair dans la réponse.
+**Poterne** est une extension Chrome open source qui remplace sur votre appareil les données sensibles qu'elle reconnaît avant l'envoi à ChatGPT, Claude, Gemini, etc., puis les remet en clair dans la réponse.
 
-Deux versions :
+Le dépôt réunit trois parties :
 
-- `/` : la muraille. Huit étapes : accueil, problème, fonctionnement, ce qu'elle repère, moteur et offres, traité chez vous, chemin, où on en est.
-- `/v2/` : l'histoire de Thomas. Il colle la fiche d'une cliente dans un assistant IA et demande un mail, d'abord sans Poterne (la fiche part en clair jusqu'aux serveurs), puis avec (seules des étiquettes partent, le mail revient avec les vrais noms).
+| Dossier | Contenu |
+| --- | --- |
+| [`moteur/`](moteur/README.md) | Le moteur : repérage, remplacement par des étiquettes, remise en clair. TypeScript, sans réseau ni navigateur. |
+| [`extension/`](extension/README.md) | L'extension Chrome (Manifest V3), qui utilise le moteur. ChatGPT d'abord. |
+| `site/` | Le site vitrine en Three.js, en deux versions : `/` la muraille, `/v2/` l'histoire de Thomas. |
+
+Le nom de travail tient dans [`marque.json`](marque.json), partagé par le site et l'extension.
 
 ```
-npm install
-npm run dev          # puis http://localhost:5173/ et http://localhost:5173/v2/
+npm install                  # une fois, à la racine
+npm test                     # moteur, extension, règles de contenu du site
+npm run typecheck
+npm run build                # extension/dist et site/dist
+npm run site                 # site en local : http://localhost:5173/ et /v2/
+npm run extension:watch      # extension reconstruite à chaque modification
+npm run extension:e2e        # extension chargée dans Chromium sur une page d'essai
 ```
 
-Tests : `npm test` (règles de contenu) et `npm run test:visual` (captures de référence, repli sans WebGL, mouvement réduit).
+Essayer l'extension : `npm run build`, puis `chrome://extensions`, mode développeur, **Charger l'extension non empaquetée**, dossier `extension/dist`.
 
 Détails d'architecture, règles de contenu et points ouverts : [CLAUDE.md](CLAUDE.md).

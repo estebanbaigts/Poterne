@@ -9,3 +9,4 @@ shots-live/
 *.log
 .DS_Store
 apercus/
+*.zip
