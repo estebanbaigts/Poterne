@@ -220,10 +220,10 @@ test('un mail rédigé dans la réponse ne détourne pas la zone de saisie', asy
   await gmail.close();
   expect(await opened()).toBeNull();
 
-  // Choix explicite : ouvrir quand même avec les étiquettes.
+  // Plus de choix « ouvrir avec les étiquettes » : il prêtait à confusion.
   await page.locator('button[aria-label="Ouvrir dans la messagerie"]').click();
-  await page.locator(BANNER).getByRole('button', { name: 'Ouvrir avec les étiquettes' }).click();
-  await expect.poll(opened).toContain('[NOM_1]');
+  await expect(page.locator(BANNER).getByRole('button')).toHaveText(['×', 'Ouvrir dans Gmail, en clair', 'Ouvrir dans l’application mail, en clair', 'Copier en clair']);
+  expect(await opened()).toBeNull();
 
   // Message suivant, tapé dans la vraie zone de saisie : il est bien retenu.
   await typeInComposer(page, 'Ajoute le numéro de Marie Lefèvre : 06 12 34 56 78.');

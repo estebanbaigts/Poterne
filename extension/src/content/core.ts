@@ -32,6 +32,36 @@ interface SendAttempt {
   answerReported: boolean;
 }
 
+const MAIL_LIKE = /@|\[\s*e-?mail[\s_-]*\d+\s*\]/i;
+const HEADER = /^\s*(à|a|to|destinataires?|cc|copie|objet|subject)\s*:\s*(.*?)\s*$/i;
+
+/**
+ * L'assistant écrit parfois l'en-tête dans le corps du mail (« À :
+ * [EMAIL_1] », « Copie : … », « Objet : … »). On s'en sert quand le bloc n'a
+ * pas de destinataire ou d'objet, et on retire du corps les lignes utilisées.
+ * Une ligne inutilisable (« Copie : DUPONT Jean-Pierre », sans adresse) reste.
+ */
+export function splitHeaders(d: MailDraft): MailDraft & { cc: string } {
+  const out = { to: d.to, cc: '', subject: d.subject, body: d.body };
+  const lines = d.body.split('\n');
+  const kept: string[] = [];
+  let i = 0;
+  for (; i < lines.length; i++) {
+    const line = lines[i] ?? '';
+    if (!line.trim()) continue;
+    const m = HEADER.exec(line);
+    if (!m) break;
+    const key = (m[1] ?? '').toLowerCase();
+    const value = m[2] ?? '';
+    if (/^(à|a|to|destinataires?)$/.test(key) && !out.to && MAIL_LIKE.test(value)) out.to = value;
+    else if (/^(cc|copie)$/.test(key) && !out.cc && MAIL_LIKE.test(value)) out.cc = value;
+    else if (/^(objet|subject)$/.test(key) && value && !out.subject) out.subject = value;
+    else kept.push(line);
+  }
+  out.body = [...kept, ...(kept.length > 0 ? [''] : []), ...lines.slice(i)].join('\n').trim();
+  return out;
+}
+
 export async function start(site: SiteAdapter): Promise<void> {
   let settings: Settings = DEFAULT_SETTINGS;
   let table = new MappingTable();
@@ -389,8 +419,6 @@ export async function start(site: SiteAdapter): Promise<void> {
 
   // Les boutons « Ouvrir dans la messagerie » du site ouvrent le mail avec les
   // étiquettes. On les retient et on propose la version en clair.
-  let bypass: Element | null = null;
-
   function openUrl(url: string, newTab: boolean): void {
     const a = document.createElement('a');
     a.href = url;
@@ -401,17 +429,26 @@ export async function start(site: SiteAdapter): Promise<void> {
     a.click();
   }
 
-  function clearDraft(d: MailDraft): MailDraft & { count: number } {
-    const to = unmask(d.to, table);
-    const subject = unmask(d.subject, table);
-    const body = unmask(d.body, table);
-    const toText = /@/.test(to.text) ? to.text : '';
-    return { to: toText, subject: subject.text, body: body.text, count: to.restored.length + subject.restored.length + body.restored.length };
+  function clearDraft(d: MailDraft): MailDraft & { cc: string; count: number } {
+    const parts = splitHeaders(d);
+    const to = unmask(parts.to, table);
+    const cc = unmask(parts.cc, table);
+    const subject = unmask(parts.subject, table);
+    const body = unmask(parts.body, table);
+    const address = (t: string) => (/@/.test(t) ? t : '');
+    return {
+      to: address(to.text),
+      cc: address(cc.text),
+      subject: subject.text,
+      body: body.text,
+      count: to.restored.length + cc.restored.length + subject.restored.length + body.restored.length,
+    };
   }
 
-  function offerClearMail(button: Element, draft: MailDraft): void {
+  function offerClearMail(draft: MailDraft): void {
     const clear = clearDraft(draft);
     const q = (s: string) => encodeURIComponent(s);
+    const mailto = (s: string) => q(s).replace(/%40/g, '@');
     banner.notify(
       {
         tone: 'warn',
@@ -423,21 +460,21 @@ export async function start(site: SiteAdapter): Promise<void> {
           {
             label: 'Ouvrir dans Gmail, en clair',
             primary: true,
-            run: () => openUrl(`https://mail.google.com/mail/?view=cm&fs=1&to=${q(clear.to)}&su=${q(clear.subject)}&body=${q(clear.body)}`, true),
+            run: () =>
+              openUrl(
+                `https://mail.google.com/mail/?view=cm&fs=1&to=${q(clear.to)}&cc=${q(clear.cc)}&su=${q(clear.subject)}&body=${q(clear.body)}`,
+                true,
+              ),
           },
           {
             label: 'Ouvrir dans l’application mail, en clair',
-            run: () => openUrl(`mailto:${q(clear.to).replace(/%40/g, '@')}?subject=${q(clear.subject)}&body=${q(clear.body)}`, false),
+            run: () =>
+              openUrl(
+                `mailto:${mailto(clear.to)}?${clear.cc ? `cc=${mailto(clear.cc)}&` : ''}subject=${q(clear.subject)}&body=${q(clear.body)}`,
+                false,
+              ),
           },
-          { label: 'Copier en clair', run: () => void copyClear(draft.body) },
-          {
-            label: 'Ouvrir avec les étiquettes',
-            run: () => {
-              bypass = button;
-              button.dispatchEvent(new PointerEvent('pointerdown', { bubbles: true, cancelable: true, button: 0, pointerType: 'mouse' }));
-              (button as HTMLElement).click();
-            },
-          },
+          { label: 'Copier en clair', run: () => void copyClear(clear.body) },
         ],
       },
       anchor(),
@@ -449,17 +486,13 @@ export async function start(site: SiteAdapter): Promise<void> {
     const button = e.target instanceof Element ? e.target.closest('button, [role="button"], a') : null;
     if (!button || !site.isMailOpenButton(button)) return;
     if (e instanceof KeyboardEvent && e.key !== 'Enter' && e.key !== ' ') return;
-    if (bypass === button) {
-      if (e.type === 'click') bypass = null;
-      return;
-    }
     const block = site.mailBlock(button);
     if (!block) return;
     const draft = site.mailDraft(block);
     if (clearDraft(draft).count === 0) return;
     e.preventDefault();
     e.stopImmediatePropagation();
-    if (e.type === 'click' || e.type === 'keydown') offerClearMail(button, draft);
+    if (e.type === 'click' || e.type === 'keydown') offerClearMail(draft);
   }
   for (const type of ['pointerdown', 'mousedown', 'click', 'keydown']) listen(type, mailGuard, true);
 

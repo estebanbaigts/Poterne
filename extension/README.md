@@ -27,7 +27,7 @@ Puis dans Chrome : `chrome://extensions`, activer le **mode développeur**, **Ch
 4. Une fois le message affiché dans la conversation, l'extension le relit : bandeau vert « message vérifié » s'il ne contient que des étiquettes, bandeau rouge avec la liste des données s'il est parti en clair (envoi non retenu : site changé, raccourci non reconnu).
 5. Dans la réponse, les étiquettes connues sont remplacées par les vraies valeurs, surlignées en ambre, et un bandeau dit combien. Dans votre message envoyé, les étiquettes restent (c'est ce qui est parti), surlignées en bleu. Un bandeau orange signale les étiquettes que la table ne connaît pas.
 6. Le bouton « Copier » de ChatGPT copie la réponse remise en clair ; un bandeau le confirme.
-7. Mail rédigé dans le bloc d'écriture : il garde les étiquettes (voir Limites). Ses boutons « Ouvrir dans la messagerie » sont retenus : l'extension propose de l'ouvrir en clair dans Gmail ou l'application mail, de le copier en clair, ou de l'ouvrir quand même avec les étiquettes.
+7. Mail rédigé dans le bloc d'écriture : il garde les étiquettes (voir Limites). Ses boutons « Ouvrir dans la messagerie » sont retenus : l'extension propose de l'ouvrir en clair dans Gmail ou l'application mail, ou de le copier en clair. Si l'assistant a écrit « À : … » en tête du mail, ce destinataire est repris.
 
 ## Données et autorisations
 

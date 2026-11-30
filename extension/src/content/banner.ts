@@ -88,10 +88,14 @@ const plural = (n: number, one: string, many: string) => `${n} ${n > 1 ? many : 
 
 /** Une ligne par étiquette, dans l'ordre d'apparition. */
 export function uniqueItems(replacements: Replacement[]): NoticeItem[] {
-  const seen = new Set<string>();
-  return replacements
-    .filter((r) => !seen.has(r.label) && seen.add(r.label))
-    .map((r) => ({ kind: r.kind, value: r.value, label: r.label }));
+  // Deux écritures pour une étiquette (« Lefèvre » et « Marie Lefèvre ») :
+  // on montre la plus complète, à la place de la première.
+  const byLabel = new Map<string, NoticeItem>();
+  for (const r of replacements) {
+    const prev = byLabel.get(r.label);
+    if (!prev || (prev.value ?? '').length < r.value.length) byLabel.set(r.label, { kind: r.kind, value: r.value, label: r.label });
+  }
+  return [...byLabel.values()];
 }
 
 export class Banner {
