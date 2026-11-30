@@ -254,3 +254,17 @@ test('un envoi que l’extension n’a pas retenu est signalé', async ({ page }
   await expect(banner.locator('.list')).toContainText('Marie Lefèvre');
   await expect(banner.locator('.list')).toContainText('06 12 34 56 78');
 });
+
+test('chaque envoi est décrit dans la console de la page', async ({ page }) => {
+  const logs: string[] = [];
+  page.on('console', (m) => {
+    if (m.text().startsWith('[Poterne]')) logs.push(m.text());
+  });
+  await typeInComposer(page, 'Résume ce compte rendu.');
+  await page.keyboard.press('Enter');
+  await typeInComposer(page, 'Écris à Marie Lefèvre.');
+  await page.keyboard.press('Enter');
+  await expect.poll(() => logs.join('\n')).toContain('envoi vu, aucune donnée repérée');
+  await expect.poll(() => logs.join('\n')).toContain('envoi retenu : 1 donnée repérée');
+  await expect.poll(() => logs.join('\n')).toContain('1 donnée remplacée dans la zone de saisie');
+});

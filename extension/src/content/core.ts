@@ -11,7 +11,7 @@
 //    étiquettes, leurs boutons « Copier » et « Ouvrir » donnent le clair.
 
 import { LABEL_RE, MappingTable, detect, unmask } from '@poterne/moteur';
-import { requestMask } from '../shared/messages.ts';
+import { requestMask, type TabRequest, type TabStatus } from '../shared/messages.ts';
 import { DEFAULT_SETTINGS, loadSettings, onSettingsChange, type Settings } from '../shared/settings.ts';
 import { loadTable, onTableChange } from '../shared/table-store.ts';
 import { Banner, plural, type Notice } from './banner.ts';
@@ -55,21 +55,37 @@ export async function start(site: SiteAdapter): Promise<void> {
   let busy = false;
   let lastSend: SendAttempt | null = null;
 
+  // Ce que l'extension a fait au dernier envoi : dans la console de la page
+  // et dans sa fenêtre (diagnostic quand « rien ne se passe »).
+  let lastEvent: TabStatus['last'] = null;
+  function report(outcome: string): void {
+    lastEvent = { at: Date.now(), outcome };
+    console.info(`[Poterne] ${outcome}`);
+  }
+  chrome.runtime.onMessage.addListener((msg: TabRequest, sender, sendResponse) => {
+    if (sender.id !== chrome.runtime.id || msg?.type !== 'status') return false;
+    sendResponse({ site: site.name, active: active(), composerFound: !!site.composer(), last: lastEvent } satisfies TabStatus);
+    return false;
+  });
+  console.info(`[Poterne] actif sur ${site.name} : zone de saisie ${site.composer() ? 'reconnue' : 'pas encore trouvée'}.`);
+
   // ---------------------------------------------------------------- envoi
 
   // Doit rester synchrone jusqu'à preventDefault : on décide avant d'attendre.
   function intercept(e: Event): void {
-    if (!active()) return;
+    if (!active()) return report('envoi vu, extension en pause sur ce site : rien n’est remplacé.');
     const composer = site.composer();
-    if (!composer) return;
+    if (!composer) return report('envoi vu, mais zone de saisie introuvable : rien n’est remplacé.');
     if (busy) {
       e.preventDefault();
       e.stopImmediatePropagation();
-      return;
+      return report('envoi retenu : remplacement en cours.');
     }
     const text = readComposer(composer);
     const spans = detect(text, detectOptions());
-    if (spans.length === 0) return; // Rien à masquer : le message part tel quel.
+    // Rien à masquer : le message part tel quel.
+    if (spans.length === 0) return report(`envoi vu, aucune donnée repérée (${text.length} caractères lus) : le message part tel quel.`);
+    report(`envoi retenu : ${plural(spans.length, 'donnée repérée', 'données repérées')}, remplacement…`);
     e.preventDefault();
     e.stopImmediatePropagation();
     busy = true;
@@ -80,6 +96,7 @@ export async function start(site: SiteAdapter): Promise<void> {
         const written = await writeComposer(composer, res.text);
         if (!written) throw new Error('La zone de saisie n’a pas accepté le texte remplacé.');
         banner.show(res.replacements, settings.reviewBeforeSend, site.composer());
+        report(`${plural(res.replacements.length, 'donnée remplacée', 'données remplacées')} dans la zone de saisie.`);
         if (!settings.reviewBeforeSend) {
           await nextFrame();
           await nextFrame();
@@ -96,6 +113,7 @@ export async function start(site: SiteAdapter): Promise<void> {
             );
         }
       } catch (err) {
+        report(`échec du remplacement : ${err instanceof Error ? err.message : String(err)}`);
         banner.error(err instanceof Error ? err.message : String(err), site.composer());
       } finally {
         busy = false;
@@ -123,6 +141,7 @@ export async function start(site: SiteAdapter): Promise<void> {
       } else if ((target.isContentEditable || target instanceof HTMLTextAreaElement) && !site.mailBlock?.(target)) {
         // Zone de saisie non reconnue (le site a changé ?) : on ne retient
         // rien, mais on vérifiera le message s'il part.
+        report('Entrée dans une zone de saisie non reconnue : rien n’est remplacé.');
         noteSend(e);
       }
     },

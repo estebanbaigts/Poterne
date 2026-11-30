@@ -66,3 +66,10 @@ body.options main { max-width: 680px; margin: 0 auto; padding: 32px 20px 48px; d
 .saved { color: var(--mask); font-size: 12px; opacity: 0; transition: opacity 0.2s; }
 .saved.on { opacity: 1; }
 @media (prefers-reduced-motion: reduce) { .saved { transition: none; } }
+
+/* Diagnostic de l'onglet, sous « Ce site ». */
+.checks { list-style: none; margin: 8px 0 0; padding: 0; display: grid; gap: 4px; font-size: 12.5px; }
+.checks li { padding-left: 16px; position: relative; color: var(--soft); }
+.checks li::before { content: ''; position: absolute; left: 2px; top: 6px; width: 7px; height: 7px; border-radius: 50%; background: currentColor; opacity: .7; }
+.checks li.ok { color: #7ee0a1; }
+.checks li.bad { color: #ffb35c; }

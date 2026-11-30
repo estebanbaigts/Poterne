@@ -15,3 +15,18 @@ export function requestMask(text: string): Promise<MaskResponse> {
 export function requestClear(): Promise<ClearResponse> {
   return chrome.runtime.sendMessage({ type: 'clear-table' } satisfies Request);
 }
+
+/** État du script de contenu d'un onglet, demandé par la fenêtre de l'extension. */
+export interface TabStatus {
+  site: string;
+  active: boolean;
+  composerFound: boolean;
+  /** Dernier envoi vu (Entrée ou bouton) : quand, et ce que l'extension a fait. */
+  last: { at: number; outcome: string } | null;
+}
+
+export type TabRequest = { type: 'status' };
+
+export function requestTabStatus(tabId: number): Promise<TabStatus | undefined> {
+  return chrome.tabs.sendMessage(tabId, { type: 'status' } satisfies TabRequest);
+}

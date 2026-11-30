@@ -1,6 +1,6 @@
 import type { MappingTable } from '@poterne/moteur';
 import { LIMITS, NAME, SITES, siteForUrl } from '../shared/brand.ts';
-import { requestClear } from '../shared/messages.ts';
+import { requestClear, requestTabStatus } from '../shared/messages.ts';
 import { loadSettings, saveSettings, type Settings } from '../shared/settings.ts';
 import { loadTable, onTableChange } from '../shared/table-store.ts';
 
@@ -64,6 +64,41 @@ function renderSite(url: string | undefined, settings: Settings): void {
   };
 }
 
+function ago(at: number): string {
+  const s = Math.round((Date.now() - at) / 1000);
+  if (s < 60) return `il y a ${s} s`;
+  const m = Math.round(s / 60);
+  return m < 60 ? `il y a ${m} min` : `il y a ${Math.round(m / 60)} h`;
+}
+
+/** Ce que le script de l'onglet dit de lui-même : diagnostic quand rien ne se passe. */
+async function renderChecks(tabId: number | undefined, url: string | undefined): Promise<void> {
+  const site = siteForUrl(url);
+  if (tabId === undefined || !site || site.status !== 'actif') return;
+  const list = $('checks');
+  const add = (ok: boolean | null, text: string) => {
+    const li = document.createElement('li');
+    li.className = ok === null ? 'neutral' : ok ? 'ok' : 'bad';
+    li.textContent = text;
+    list.appendChild(li);
+  };
+  list.replaceChildren();
+  list.hidden = false;
+  let status;
+  try {
+    status = await requestTabStatus(tabId);
+  } catch {
+    status = undefined;
+  }
+  if (!status) {
+    add(false, 'L’extension ne tourne pas dans cet onglet. Rechargez la page.');
+    return;
+  }
+  add(status.composerFound, status.composerFound ? 'Zone de saisie reconnue.' : 'Zone de saisie introuvable : le site a peut-être changé.');
+  if (status.last) add(null, `Dernier envoi (${ago(status.last.at)}) : ${status.last.outcome}`);
+  else add(null, 'Aucun envoi vu depuis le chargement de la page.');
+}
+
 async function main(): Promise<void> {
   document.title = NAME;
   for (const el of document.querySelectorAll('[data-name]')) el.textContent = NAME;
@@ -78,6 +113,7 @@ async function main(): Promise<void> {
   const [tab] = await chrome.tabs.query({ active: true, currentWindow: true });
   const settings = await loadSettings();
   renderSite(tab?.url, settings);
+  void renderChecks(tab?.id, tab?.url);
 
   let table = await loadTable();
   renderTable(table);
