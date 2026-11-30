@@ -6,15 +6,22 @@
 export interface SiteAdapter {
   id: string;
   name: string;
-  /** Zone de saisie (textarea ou élément contenteditable). */
+  /** Zone de saisie du message (textarea ou élément contenteditable). */
   composer(): HTMLElement | null;
-  /** Bouton d'envoi. */
-  sendButtonSelector: string;
+  /** Bouton d'envoi de la zone de saisie, s'il est affiché. */
+  sendButton(): HTMLElement | null;
+  /** L'élément cliqué est-il (dans) le bouton d'envoi ? */
+  isSendButton(target: Element): boolean;
   /** Messages affichés dans la conversation. */
   messages(): Iterable<HTMLElement>;
   role(message: HTMLElement): 'user' | 'assistant' | null;
   /** Bouton « Copier » d'une réponse, s'il existe. */
   copyButtonSelector?: string;
+  /**
+   * Texte à recopier en clair après un clic sur « Copier ». Sans réponse,
+   * on prend la dernière réponse du tour (turnSelector), sinon de la page.
+   */
+  copySource?(button: Element): HTMLElement | null;
   /** Conteneur d'un tour de conversation, pour retrouver la réponse à copier. */
   turnSelector?: string;
 }

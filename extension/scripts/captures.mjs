@@ -27,15 +27,15 @@ const id = new URL(worker.url()).host;
 const page = await context.newPage();
 await page.goto('https://chatgpt.com/');
 await page.waitForSelector('#poterne-style', { state: 'attached' });
-await page.locator('#prompt-textarea').click();
+await page.locator('form .ProseMirror').click();
 await page.keyboard.insertText('Rédige un mail pour Marie Lefèvre (marie.lefevre@example.com, 06 12 34 56 78) : remboursement sur FR76 3000 6000 0112 3456 7890 189.');
 await page.keyboard.press('Enter');
-await page.waitForFunction(() => document.querySelector('#prompt-textarea')?.textContent?.includes('[NOM_1]'));
+await page.waitForFunction(() => document.querySelector('form .ProseMirror')?.textContent?.includes('[NOM_1]'));
 await page.waitForTimeout(400);
 await page.screenshot({ path: join(out, '1-avant-envoi.png') });
 
 await page.keyboard.press('Enter');
-await page.waitForFunction(() => document.querySelector('[data-message-author-role="assistant"]')?.textContent?.includes('Marie Lefèvre'));
+await page.waitForFunction(() => document.querySelector('[data-conversation-role="assistant"]')?.textContent?.includes('Marie Lefèvre'));
 await page.waitForTimeout(900);
 await page.screenshot({ path: join(out, '2-reponse-en-clair.png') });
 

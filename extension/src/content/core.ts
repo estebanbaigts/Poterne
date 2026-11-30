@@ -6,7 +6,7 @@
 //    le texte ne contient plus rien à masquer, il part tel quel ;
 // 3. dans les réponses, les étiquettes sont remises en clair à l'affichage.
 
-import { MappingTable, detect } from '@poterne/moteur';
+import { MappingTable, detect, unmask } from '@poterne/moteur';
 import { requestMask } from '../shared/messages.ts';
 import { DEFAULT_SETTINGS, loadSettings, onSettingsChange, type Settings } from '../shared/settings.ts';
 import { loadTable, onTableChange } from '../shared/table-store.ts';
@@ -67,7 +67,7 @@ export async function start(site: SiteAdapter): Promise<void> {
         if (!settings.reviewBeforeSend) {
           await nextFrame();
           await nextFrame();
-          document.querySelector<HTMLButtonElement>(site.sendButtonSelector)?.click();
+          site.sendButton()?.click();
         }
       } catch (err) {
         banner.error(err instanceof Error ? err.message : String(err), site.composer());
@@ -92,7 +92,7 @@ export async function start(site: SiteAdapter): Promise<void> {
     'click',
     (e) => {
       const target = e.target instanceof Element ? e.target : null;
-      if (target?.closest(site.sendButtonSelector)) intercept(e);
+      if (target && site.isSendButton(target)) intercept(e);
     },
     true,
   );
@@ -105,16 +105,24 @@ export async function start(site: SiteAdapter): Promise<void> {
       (e) => {
         const btn = e.target instanceof Element ? e.target.closest(site.copyButtonSelector ?? '') : null;
         if (!btn || table.size === 0) return;
-        const turn = site.turnSelector ? btn.closest(site.turnSelector) : null;
-        const message = [...(turn ?? document).querySelectorAll<HTMLElement>('[data-message-author-role]')]
-          .reverse()
-          .find((m) => site.role(m) === 'assistant');
-        if (!message) return;
-        const text = message.innerText;
-        window.setTimeout(() => void navigator.clipboard.writeText(text).catch(() => undefined), 150);
+        const source = site.copySource?.(btn) ?? lastAnswer(btn);
+        if (!source) return;
+        // Le texte est lu et remis en clair au moment d'écrire, après la copie
+        // du site : il ne dépend pas de l'avancement de la remise en clair à
+        // l'écran.
+        window.setTimeout(() => {
+          const text = unmask(source.innerText, table).text;
+          void navigator.clipboard.writeText(text).catch(() => undefined);
+        }, 150);
       },
       true,
     );
+  }
+
+  // Dernière réponse du tour qui contient le bouton (ou de la page).
+  function lastAnswer(btn: Element): HTMLElement | undefined {
+    const turn = site.turnSelector ? btn.closest(site.turnSelector) : null;
+    return [...site.messages()].reverse().find((m) => site.role(m) === 'assistant' && (!turn || turn.contains(m) || m.contains(turn)));
   }
 
   restorer.start();

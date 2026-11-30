@@ -5,46 +5,56 @@
     <title>Page d'essai (structure de chatgpt.com)</title>
     <style>
       body { font: 15px system-ui; margin: 0; padding: 24px 24px 160px; background: #212121; color: #ececec; }
-      article { margin: 12px 0; }
-      [data-message-author-role="user"] { background: #303030; padding: 10px 14px; border-radius: 16px; max-width: 70%; margin-left: auto; }
+      section { margin: 12px 0; }
+      [data-conversation-role="user"] { background: #303030; padding: 10px 14px; border-radius: 16px; max-width: 70%; margin-left: auto; }
+      [data-testid="chatgpt-writing-block"] { border: 1px solid #444; border-radius: 16px; padding: 12px; margin-top: 8px; white-space: pre-wrap; }
       form { position: fixed; left: 24px; right: 24px; bottom: 24px; display: flex; gap: 8px; }
-      #prompt-textarea { flex: 1; min-height: 48px; padding: 12px; border-radius: 20px; background: #303030; outline: none; white-space: pre-wrap; }
+      form .ProseMirror { flex: 1; min-height: 48px; padding: 12px; border-radius: 20px; background: #303030; outline: none; white-space: pre-wrap; }
     </style>
   </head>
   <body>
-    <!-- Reproduit la structure utile de chatgpt.com : zone de saisie
-         ProseMirror (#prompt-textarea), bouton d'envoi, messages marqués
-         data-message-author-role, bouton « Copier » de la réponse. -->
+    <!-- Reproduit la structure utile de chatgpt.com relevée en novembre 2026
+         (connecté) : zone de saisie ProseMirror sans identifiant, boutons sans
+         data-testid reconnus par leur libellé, tours data-turn-key, messages
+         data-conversation-role, bloc d'écriture modifiable (mail rédigé) dans
+         certaines réponses, lui aussi en ProseMirror.
+         Le libellé exact du bouton d'envoi reste à confirmer sur le vrai site. -->
     <main id="thread"></main>
     <form onsubmit="return false">
-      <div id="prompt-textarea" class="ProseMirror" contenteditable="true"><p><br /></p></div>
-      <button type="button" id="composer-submit-button" data-testid="send-button">Envoyer</button>
+      <button type="button" aria-label="Ajouter des fichiers et plus encore">+</button>
+      <div class="ProseMirror" contenteditable="true" translate="no"><p><br /></p></div>
+      <button type="button" aria-label="Dicter">Dicter</button>
+      <button type="button" aria-label="Envoyer le prompt" class="composer-submit-btn">Envoyer</button>
     </form>
     <script>
-      const composer = document.getElementById('prompt-textarea');
+      const composer = document.querySelector('form .ProseMirror');
       const thread = document.getElementById('thread');
       window.sent = [];
+      // Mis à true par un test : la prochaine réponse contient un bloc d'écriture.
+      window.writingBlock = false;
+
+      function button(label, onClick) {
+        const b = document.createElement('button');
+        b.type = 'button';
+        b.setAttribute('aria-label', label);
+        b.textContent = label;
+        b.addEventListener('click', onClick);
+        return b;
+      }
 
       function add(role, text) {
-        const turn = document.createElement('article');
-        turn.setAttribute('data-testid', 'conversation-turn-' + thread.children.length);
+        const turn = document.createElement('section');
+        turn.setAttribute('data-turn-key', 'tour-' + thread.children.length);
+        turn.setAttribute('data-virtualized-turn', '');
         const msg = document.createElement('div');
-        msg.setAttribute('data-message-author-role', role);
+        msg.setAttribute('data-conversation-role', role);
         const body = document.createElement('div');
         body.className = 'markdown';
         body.textContent = text;
         msg.appendChild(body);
         turn.appendChild(msg);
-        if (role === 'assistant') {
-          const copy = document.createElement('button');
-          copy.setAttribute('data-testid', 'copy-turn-action-button');
-          copy.textContent = 'Copier';
-          // Comme le site : copie le texte reçu, étiquettes comprises.
-          copy.addEventListener('click', () => navigator.clipboard.writeText(window.lastReply));
-          turn.appendChild(copy);
-        }
         thread.appendChild(turn);
-        return body;
+        return { turn, msg, body };
       }
 
       function send() {
@@ -57,11 +67,30 @@
         const find = (p) => (text.match(new RegExp('\\[' + p + '_\\d+\\]')) || ['(inconnu)'])[0];
         const reply = 'Bonjour ' + find('NOM') + ',\nNous vous remboursons sur le compte ' + find('IBAN') + '.\nUne question ? Écrivez à ' + find('EMAIL') + '.';
         window.lastReply = reply;
-        const body = add('assistant', '');
+        const { turn, msg, body } = add('assistant', '');
+        let target = body;
+        if (window.writingBlock) {
+          window.writingBlock = false;
+          body.textContent = 'Voici le mail :';
+          const block = document.createElement('div');
+          block.setAttribute('data-testid', 'chatgpt-writing-block');
+          const editor = document.createElement('div');
+          editor.className = 'ProseMirror';
+          editor.contentEditable = 'true';
+          editor.setAttribute('role', 'textbox');
+          editor.setAttribute('aria-label', 'Commencez à écrire');
+          block.appendChild(editor);
+          block.appendChild(button('Copier', () => navigator.clipboard.writeText(reply)));
+          msg.appendChild(block);
+          target = editor;
+        }
+        // Barre d'actions sous la réponse. Comme le site : « Copier » copie le
+        // texte reçu, étiquettes comprises.
+        turn.appendChild(button('Copier', () => navigator.clipboard.writeText(window.lastReply)));
         let i = 0;
         const timer = setInterval(() => {
           i = Math.min(reply.length, i + 7);
-          body.textContent = reply.slice(0, i);
+          target.textContent = reply.slice(0, i);
           if (i >= reply.length) clearInterval(timer);
         }, 25);
       }
@@ -72,7 +101,7 @@
           send();
         }
       });
-      document.getElementById('composer-submit-button').addEventListener('click', send);
+      document.querySelector('button[aria-label="Envoyer le prompt"]').addEventListener('click', send);
     </script>
   </body>
 </html>

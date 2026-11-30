@@ -10,6 +10,10 @@ const fixture = readFileSync(join(here, 'fixtures/chatgpt.html'), 'utf8');
 const FICHE =
   'Rédige un mail pour Marie Lefèvre (marie.lefevre@example.com, 06 12 34 56 78) : remboursement sur FR76 3000 6000 0112 3456 7890 189.';
 
+// Zone de saisie et bouton d'envoi de la page d'essai (structure du vrai site).
+const COMPOSER = 'form .ProseMirror';
+const SEND = 'button[aria-label="Envoyer le prompt"]';
+
 type Fixtures = { context: BrowserContext; worker: Worker; extensionId: string; page: Page };
 
 const test = base.extend<Fixtures>({
@@ -43,14 +47,14 @@ const test = base.extend<Fixtures>({
 });
 
 async function typeInComposer(page: Page, text: string) {
-  await page.locator('#prompt-textarea').click();
+  await page.locator(COMPOSER).click();
   await page.keyboard.insertText(text);
 }
 
 test('remplace avant l’envoi, puis remet la réponse en clair', async ({ page, worker }) => {
-  const composer = page.locator('#prompt-textarea');
-  const user = page.locator('[data-message-author-role="user"]');
-  const assistant = page.locator('[data-message-author-role="assistant"]');
+  const composer = page.locator(COMPOSER);
+  const user = page.locator('[data-conversation-role="user"]');
+  const assistant = page.locator('[data-conversation-role="assistant"]');
 
   await typeInComposer(page, FICHE);
   await page.keyboard.press('Enter');
@@ -86,13 +90,13 @@ test('remplace avant l’envoi, puis remet la réponse en clair', async ({ page,
 test('« Copier » donne la réponse en clair', async ({ page }) => {
   await typeInComposer(page, 'Écris à Paul Martin, paul.martin@example.com.');
   await page.keyboard.press('Enter');
-  await expect(page.locator('#prompt-textarea')).toHaveText('Écris à [NOM_1], [EMAIL_1].');
+  await expect(page.locator(COMPOSER)).toHaveText('Écris à [NOM_1], [EMAIL_1].');
   await expect(page.locator('[data-poterne-ui]')).toHaveCount(1);
   await page.keyboard.press('Enter');
-  const assistant = page.locator('[data-message-author-role="assistant"]');
+  const assistant = page.locator('[data-conversation-role="assistant"]');
   await expect(assistant).toContainText('Bonjour Paul Martin');
   await expect(assistant).toContainText('paul.martin@example.com.');
-  await page.locator('[data-testid="copy-turn-action-button"]').click();
+  await page.locator('section > button[aria-label="Copier"]').click();
   await expect.poll(() => page.evaluate(() => navigator.clipboard.readText())).toContain('Bonjour Paul Martin');
 });
 
@@ -100,7 +104,7 @@ test('un second Entrée pendant le remplacement ne fait rien partir', async ({ p
   await typeInComposer(page, 'Écris à Paul Martin.');
   await page.keyboard.press('Enter');
   await page.keyboard.press('Enter');
-  await expect(page.locator('#prompt-textarea')).toHaveText('Écris à [NOM_1].');
+  await expect(page.locator(COMPOSER)).toHaveText('Écris à [NOM_1].');
   const sent = await page.evaluate(() => (window as unknown as { sent: string[] }).sent);
   for (const text of sent) expect(text).not.toContain('Paul Martin');
 });
@@ -108,15 +112,15 @@ test('un second Entrée pendant le remplacement ne fait rien partir', async ({ p
 test('un message sans donnée part du premier coup', async ({ page }) => {
   await typeInComposer(page, 'Résume ce compte rendu de réunion en trois points.');
   await page.keyboard.press('Enter');
-  await expect(page.locator('[data-message-author-role="user"]')).toHaveCount(1);
+  await expect(page.locator('[data-conversation-role="user"]')).toHaveCount(1);
   await expect(page.locator('[data-poterne-ui]')).toHaveCount(0);
 });
 
 test('le bouton d’envoi est intercepté aussi', async ({ page }) => {
   await typeInComposer(page, 'Appeler Marie Lefèvre au 06 12 34 56 78.');
-  await page.locator('[data-testid="send-button"]').click();
-  await expect(page.locator('#prompt-textarea')).toHaveText('Appeler [NOM_1] au [TEL_1].');
-  await expect(page.locator('[data-message-author-role="user"]')).toHaveCount(0);
+  await page.locator(SEND).click();
+  await expect(page.locator(COMPOSER)).toHaveText('Appeler [NOM_1] au [TEL_1].');
+  await expect(page.locator('[data-conversation-role="user"]')).toHaveCount(0);
 });
 
 test('noms personnels et pause sur le site, depuis les réglages et la fenêtre', async ({ context, extensionId, page }) => {
@@ -127,7 +131,7 @@ test('noms personnels et pause sur le site, depuis les réglages et la fenêtre'
 
   await typeInComposer(page, 'Point sur le Projet Hermès demain.');
   await page.keyboard.press('Enter');
-  await expect(page.locator('#prompt-textarea')).toHaveText('Point sur le [NOM_1] demain.');
+  await expect(page.locator(COMPOSER)).toHaveText('Point sur le [NOM_1] demain.');
 
   // Pause : la fenêtre de l'extension écrit le réglage, le site laisse passer.
   await options.evaluate(() =>
@@ -135,17 +139,17 @@ test('noms personnels et pause sur le site, depuis les réglages et la fenêtre'
       chrome.storage.local.set({ 'poterne.settings': { ...(r['poterne.settings'] as object), pausedSites: ['chatgpt'] } }),
     ),
   );
-  await page.locator('#prompt-textarea').click();
+  await page.locator(COMPOSER).click();
   await page.keyboard.press('ControlOrMeta+A');
   await page.keyboard.insertText('Rappeler Marie Lefèvre.');
   await page.keyboard.press('Enter');
-  await expect(page.locator('[data-message-author-role="user"]')).toContainText('Marie Lefèvre');
+  await expect(page.locator('[data-conversation-role="user"]')).toContainText('Marie Lefèvre');
 });
 
 test('la fenêtre montre la table et la vide', async ({ context, extensionId, page }) => {
   await typeInComposer(page, 'Écris à Marie Lefèvre.');
   await page.keyboard.press('Enter');
-  await expect(page.locator('#prompt-textarea')).toHaveText('Écris à [NOM_1].');
+  await expect(page.locator(COMPOSER)).toHaveText('Écris à [NOM_1].');
 
   const popup = await context.newPage();
   await popup.goto(`chrome-extension://${extensionId}/popup.html`);
@@ -157,4 +161,39 @@ test('la fenêtre montre la table et la vide', async ({ context, extensionId, pa
   await popup.locator('#clear').click();
   await popup.locator('#clear').click();
   await expect(popup.locator('#count')).toHaveText('0');
+});
+
+test('un mail rédigé dans la réponse ne détourne pas la zone de saisie', async ({ page }) => {
+  // Sur le vrai site, le bloc d'écriture (mail rédigé) est lui aussi un
+  // éditeur ProseMirror : l'extension le prenait pour la zone de saisie et
+  // laissait partir le message suivant en clair.
+  await page.evaluate(() => ((window as unknown as { writingBlock: boolean }).writingBlock = true));
+  await typeInComposer(page, 'Rédige un mail pour Paul Martin, paul.martin@example.com.');
+  await page.keyboard.press('Enter');
+  await expect(page.locator(COMPOSER)).toHaveText('Rédige un mail pour [NOM_1], [EMAIL_1].');
+  await expect(page.locator('[data-poterne-ui]')).toHaveCount(1);
+  await page.keyboard.press('Enter');
+  const block = page.locator('[data-testid="chatgpt-writing-block"] .ProseMirror');
+  await expect(block).toContainText('Bonjour Paul Martin');
+  await expect(block).toContainText('Écrivez à paul.martin@example.com.');
+
+  // « Copier » du bloc : le mail seul, en clair.
+  await page.locator('[data-testid="chatgpt-writing-block"] button[aria-label="Copier"]').click();
+  await expect.poll(() => page.evaluate(() => navigator.clipboard.readText())).toBe('Bonjour Paul Martin,\nNous vous remboursons sur le compte (inconnu).\nUne question ? Écrivez à paul.martin@example.com.');
+
+  // Message suivant, tapé dans la vraie zone de saisie : il est bien retenu.
+  await typeInComposer(page, 'Ajoute le numéro de Marie Lefèvre : 06 12 34 56 78.');
+  await page.keyboard.press('Enter');
+  await expect(page.locator(COMPOSER)).toHaveText('Ajoute le numéro de [NOM_2] : [TEL_1].');
+  const sent = await page.evaluate(() => (window as unknown as { sent: string[] }).sent);
+  expect(sent).toHaveLength(1);
+
+  // Envoi par le bouton. Un clic pendant le remplacement est retenu : on
+  // réessaie jusqu'à ce que le message parte (zone vide ensuite, sans effet).
+  await expect(async () => {
+    await page.locator(SEND).click();
+    expect(await page.evaluate(() => (window as unknown as { sent: string[] }).sent.length)).toBe(2);
+  }).toPass();
+  const last = await page.evaluate(() => (window as unknown as { sent: string[] }).sent[1]);
+  expect(last).not.toContain('Lefèvre');
 });
