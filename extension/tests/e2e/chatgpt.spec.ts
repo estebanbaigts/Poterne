@@ -5,7 +5,7 @@ import { chromium, expect, test as base, type BrowserContext, type Page, type Wo
 
 const here = dirname(fileURLToPath(import.meta.url));
 // Build des tests (npm run e2e) : bandeau en Shadow DOM ouvert.
-const dist = resolve(here, '../../dist-e2e');
+const dist = resolve(here, process.env.POTERNE_DIST ?? '../../dist-e2e');
 const fixture = readFileSync(join(here, 'fixtures/chatgpt.html'), 'utf8');
 
 const FICHE =
