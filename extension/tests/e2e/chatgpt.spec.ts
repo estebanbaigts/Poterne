@@ -268,3 +268,13 @@ test('chaque envoi est décrit dans la console de la page', async ({ page }) => 
   await expect.poll(() => logs.join('\n')).toContain('envoi retenu : 1 donnée repérée');
   await expect.poll(() => logs.join('\n')).toContain('1 donnée remplacée dans la zone de saisie');
 });
+
+test('un ancien script laisse la main au script plus récent', async ({ page }) => {
+  // Après une mise à jour de l'extension, l'ancien script reste dans la page.
+  // Simule un script plus récent : celui de la page doit s'effacer.
+  await page.evaluate(() => document.documentElement.setAttribute('data-poterne-instance', 'plus-recent'));
+  await typeInComposer(page, 'Écris à Marie Lefèvre.');
+  await page.keyboard.press('Enter');
+  // Il ne retient plus rien (c'est au script récent de le faire).
+  expect(await sentMessages(page)).toEqual(['Écris à Marie Lefèvre.']);
+});

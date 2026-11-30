@@ -208,6 +208,12 @@ export class Banner {
     delete this.host.dataset.title;
   }
 
+  /** Retire le bandeau de la page (script remplacé par une version plus récente). */
+  destroy(): void {
+    clearTimeout(this.hideTimer);
+    this.host.remove();
+  }
+
   get visible(): boolean {
     return this.box.classList.contains('on');
   }

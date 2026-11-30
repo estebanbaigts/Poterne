@@ -17,7 +17,7 @@ npm install          # à la racine du dépôt
 npm run build -w extension
 ```
 
-Puis dans Chrome : `chrome://extensions`, activer le **mode développeur**, **Charger l'extension non empaquetée**, choisir `extension/dist`. Pendant le développement, `npm run watch -w extension` reconstruit à chaque modification (recharger l'extension dans `chrome://extensions`).
+Puis dans Chrome : `chrome://extensions`, activer le **mode développeur**, **Charger l'extension non empaquetée**, choisir `extension/dist`. Après chaque mise à jour ou rechargement de l'extension, **recharger les onglets ChatGPT ouverts** : l'ancien script reste dans la page, coupé de l'extension, et retient l'envoi en demandant de recharger. Pendant le développement, `npm run watch -w extension` reconstruit à chaque modification (recharger l'extension dans `chrome://extensions`).
 
 ## Ce qui se passe
 

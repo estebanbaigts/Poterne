@@ -43,6 +43,41 @@ export async function start(site: SiteAdapter): Promise<void> {
   onSettingsChange((s) => (settings = s));
 
   const banner = new Banner();
+
+  // Quand l'extension est rechargée ou mise à jour, l'ancien script reste
+  // dans les onglets ouverts, coupé de l'extension (chrome.runtime disparaît).
+  // Il voit les envois avant le nouveau et ne peut plus rien remplacer.
+  // Chaque script se signe sur la page : un script dépassé par un plus
+  // récent s'efface ; seul, il retient l'envoi et demande de recharger.
+  const instance = `${Date.now()}-${Math.random().toString(36).slice(2)}`;
+  document.documentElement.setAttribute('data-poterne-instance', instance);
+  const orphaned = () => !globalThis.chrome?.runtime?.id;
+  const superseded = () => document.documentElement.getAttribute('data-poterne-instance') !== instance;
+  const detach: Array<() => void> = [];
+  let retired = false;
+
+  function listen<E extends Event>(type: string, handler: (e: E) => void, capture: boolean): void {
+    const wrapped = (e: Event) => {
+      if (retired) return;
+      if (superseded()) {
+        retire();
+        return;
+      }
+      handler(e as E);
+    };
+    window.addEventListener(type, wrapped, capture);
+    detach.push(() => window.removeEventListener(type, wrapped, capture));
+  }
+
+  function retire(): void {
+    if (retired) return;
+    retired = true;
+    for (const off of detach) off();
+    restorer.stop();
+    banner.destroy();
+  }
+
+  const RELOAD = 'L’extension a été rechargée ou mise à jour depuis l’ouverture de cette page. Rechargez la page (Cmd + R ou F5), puis renvoyez le message.';
   const restorer = new Restorer(site, () => table);
   onTableChange((t) => {
     table = t;
@@ -88,6 +123,11 @@ export async function start(site: SiteAdapter): Promise<void> {
     report(`envoi retenu : ${plural(spans.length, 'donnée repérée', 'données repérées')}, remplacement…`);
     e.preventDefault();
     e.stopImmediatePropagation();
+    if (orphaned()) {
+      report('extension rechargée depuis l’ouverture de la page : envoi retenu, rien n’est remplacé.');
+      banner.notify({ tone: 'error', title: 'page à recharger', text: `${RELOAD}\nLe message n’a pas été envoyé.` }, composer);
+      return;
+    }
     busy = true;
     void (async () => {
       try {
@@ -128,7 +168,7 @@ export async function start(site: SiteAdapter): Promise<void> {
     if (banner.tone === 'info') banner.hideSoon(1500);
   }
 
-  window.addEventListener(
+  listen<KeyboardEvent>(
     'keydown',
     (e) => {
       if (e.key !== 'Enter' || e.shiftKey || e.altKey || e.isComposing) return;
@@ -148,7 +188,7 @@ export async function start(site: SiteAdapter): Promise<void> {
     true,
   );
 
-  window.addEventListener(
+  listen(
     'click',
     (e) => {
       const target = e.target instanceof Element ? e.target : null;
@@ -267,6 +307,7 @@ export async function start(site: SiteAdapter): Promise<void> {
   }
 
   restorer.onPass = () => {
+    if (superseded()) return retire();
     if (!lastSend || !recent()) return;
     const send = lastSend;
     const user = lastOfRole('user');
@@ -316,7 +357,7 @@ export async function start(site: SiteAdapter): Promise<void> {
   // Le bouton « Copier » du site copie les étiquettes : on recopie à sa suite
   // le texte remis en clair.
   if (site.copyButtonSelector) {
-    window.addEventListener(
+    listen(
       'click',
       (e) => {
         const btn = e.target instanceof Element ? e.target.closest(site.copyButtonSelector ?? '') : null;
@@ -420,7 +461,7 @@ export async function start(site: SiteAdapter): Promise<void> {
     e.stopImmediatePropagation();
     if (e.type === 'click' || e.type === 'keydown') offerClearMail(button, draft);
   }
-  for (const type of ['pointerdown', 'mousedown', 'click', 'keydown']) window.addEventListener(type, mailGuard, true);
+  for (const type of ['pointerdown', 'mousedown', 'click', 'keydown']) listen(type, mailGuard, true);
 
   restorer.start();
 }
