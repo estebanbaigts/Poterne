@@ -17,7 +17,7 @@ Ses limites, dès le départ : elle peut rater une donnée (on relit avant d'env
 
 C'est un prototype. Il fonctionne aujourd'hui avec ChatGPT ; Claude, Gemini et Le Chat sont en préparation.
 
-Je cherche des testeurs : si vous manipulez des données clients et utilisez un assistant IA au quotidien, écrivez-moi en commentaire ou en message.
+Je cherche des testeurs : si vous manipulez des données clients et utilisez un assistant IA au quotidien, écrivez « testeur » en commentaire (ou en message).
 
 #IA #DonnéesPersonnelles #ExtensionChrome
 
@@ -29,7 +29,7 @@ Poterne, l'extension Chrome que je prépare, remplace sur votre ordinateur les n
 
 Prototype, Chrome sur ordinateur, ChatGPT pour commencer. Elle peut rater une donnée : on relit avant d'envoyer.
 
-Je cherche des testeurs : un commentaire ou un message suffit.
+Je cherche des testeurs : écrivez « testeur » en commentaire.
 
 ## Variante récit
 
@@ -40,6 +40,6 @@ C'est pour ce moment-là que je prépare Poterne, une extension Chrome : avant l
 
 C'est de la pseudonymisation, pas une garantie : elle peut rater une donnée, et les PDF et les images ne sont pas masqués.
 
-Prototype, Chrome sur ordinateur, ChatGPT d'abord. Je cherche des testeurs : écrivez-moi.
+Prototype, Chrome sur ordinateur, ChatGPT d'abord. Je cherche des testeurs : écrivez « testeur » en commentaire.
 
 (Thomas et sa cliente sont fictifs.)

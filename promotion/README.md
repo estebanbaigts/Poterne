@@ -2,21 +2,20 @@
 
 Publication LinkedIn du mardi 1er décembre 2026, 8 h (heure de Paris).
 
-- `poterne-linkedin.mp4` : vidéo 1080x1350, 30 i/s, 60 s, sans son.
-- `vignette.jpg` : image de couverture (plan 6).
+- `poterne-linkedin.mp4` : vidéo 1080x1350, 30 i/s, 58 s, sans son (animation graphique).
+- `vignette.jpg` : image de couverture (étiquettes à l’écran).
 - `script-video.md` : script plan par plan.
 - `texte-linkedin.md` : texte de la publication et deux variantes.
 - `verifications.md` : à cocher avant de publier.
-- `video/` : fabrication de la vidéo à partir du site v2, sans le modifier.
+- `pub/` : la vidéo actuelle. `scene.html` dessine toutes les scènes (fonction `render(t)`), `rendre.mjs` les rend image par image.
+- `video/` : première version, enregistrée dans la scène 3D du site v2 (abandonnée : rendu logiciel trop grossier).
 
 ## Refaire la vidéo
 
 ```
-npm install                                            # à la racine
-node promotion/video/enregistrer.mjs /tmp/images       # ~1800 images (SwiftShader, compter un quart d'heure)
-promotion/video/assembler.sh /tmp/images promotion/poterne-linkedin.mp4
+npm install                                                          # à la racine
+node promotion/pub/rendre.mjs /tmp/images promotion/poterne-linkedin.mp4   # quelques minutes
+node promotion/pub/rendre.mjs /tmp/essai --at=3,12,25                      # quelques images pour vérifier
 ```
 
-Textes et durées : `video/plans.mjs`. Style des textes : `video/overlay.css`.
-`--brand` enregistre la version avec le logo ChatGPT à l'écran (à valider avant tout usage public).
-`--every=60` donne une image par seconde pour vérifier vite.
+Ouvrir `pub/scene.html?t=25` dans Chrome montre l'image à 25 s. Textes et minutage : dans `scene.html` (objet `T`).
