@@ -1,4 +1,4 @@
-import type { SiteAdapter } from './types.ts';
+import type { MailDraft, SiteAdapter } from './types.ts';
 
 // Sélecteurs relevés sur chatgpt.com (connecté, novembre 2026), avec les
 // anciennes variantes en repli : la page change souvent. À revérifier à
@@ -23,6 +23,48 @@ const MESSAGE = '[data-conversation-role], [data-message-author-role]';
 const SEND_KNOWN = ['button[data-testid="send-button"]', '#composer-submit-button'];
 /** Libellés du bouton d'envoi (« Envoyer le prompt », « Send prompt »…). */
 const SEND_LABEL = /^\s*(envoyer|send|submit)\b/i;
+
+const WRITING_BLOCK = '[data-testid="chatgpt-writing-block"]';
+const EDITOR = '.ProseMirror, [contenteditable]:not([contenteditable="false"])';
+/** « Ouvrir l’e-mail dans l’application », « Ouvrir dans la messagerie », « Open in… ». */
+const MAIL_OPEN_LABEL = /^\s*(ouvrir|open)\b/i;
+const MAIL_LIKE = /@|\[\s*e-?mail[\s_-]*\d+\s*\]/i;
+
+/** Corps du mail : la plus longue des zones modifiables du bloc. */
+function bodyEditor(block: Element): HTMLElement | null {
+  const editors = [...block.querySelectorAll<HTMLElement>(EDITOR)].filter((e) => !e.parentElement?.closest(EDITOR));
+  return editors.sort((a, b) => b.innerText.length - a.innerText.length)[0] ?? null;
+}
+
+/**
+ * Mail du bloc d'écriture : le corps est l'éditeur ; le destinataire et
+ * l'objet sont les autres lignes du bloc (titre, destinataire, objet),
+ * champs de formulaire compris.
+ */
+function mailDraft(block: HTMLElement): MailDraft {
+  const editors = [...block.querySelectorAll<HTMLElement>(EDITOR)].filter((e) => !e.parentElement?.closest(EDITOR));
+  const editor = bodyEditor(block);
+  const body = editor?.innerText.trim() ?? '';
+  const copy = block.cloneNode(true) as HTMLElement;
+  copy.querySelectorAll(`${EDITOR}, button, [role="button"], svg`).forEach((el) => el.remove());
+  // Destinataire et objet peuvent être des champs : on prend leur valeur.
+  const fields = [
+    ...[...block.querySelectorAll<HTMLInputElement>('input:not([type="hidden"])')].map((i) => i.value.trim()),
+    ...editors.filter((e) => e !== editor).map((e) => e.innerText.trim()),
+  ];
+  // Un clone détaché n'a pas de mise en page : une ligne par nœud de texte.
+  const lines: string[] = [];
+  const walker = document.createTreeWalker(copy, NodeFilter.SHOW_TEXT);
+  for (let n = walker.nextNode(); n; n = walker.nextNode()) lines.push(n.textContent?.trim() ?? '');
+  lines.push(...fields);
+  for (let i = lines.length - 1; i >= 0; i--) if (!lines[i] || lines.indexOf(lines[i] ?? '') !== i) lines.splice(i, 1);
+  const toIndex = lines.findIndex((l) => MAIL_LIKE.test(l) && l.length < 200);
+  const to = (toIndex >= 0 ? lines[toIndex] : '') ?? '';
+  const others = lines.filter((_, i) => i !== toIndex);
+  // L'objet suit le destinataire ; sinon le titre du bloc.
+  const subject = (toIndex >= 0 ? lines.slice(toIndex + 1).find((l) => l) : undefined) ?? others[0] ?? '';
+  return { to, subject, body };
+}
 
 function composer(): HTMLElement | null {
   const byId = document.querySelector<HTMLElement>('#prompt-textarea');
@@ -79,9 +121,16 @@ export const chatgpt: SiteAdapter = {
   copyButtonSelector:
     'button[data-testid="copy-turn-action-button"], button[aria-label="Copier"], button[aria-label="Copy"], button[aria-label="Copier la réponse"], button[aria-label="Copy response"]',
   copySource(button) {
-    // « Copier » du bloc d'écriture (mail rédigé) : seulement ce bloc.
-    const block = button.closest('[data-testid="chatgpt-writing-block"]');
-    return block?.querySelector<HTMLElement>('.ProseMirror, [contenteditable]') ?? null;
+    // « Copier » du bloc d'écriture (mail rédigé) : seulement le corps du mail.
+    const block = button.closest(WRITING_BLOCK);
+    return block ? bodyEditor(block) : null;
   },
+  mailBlock(el) {
+    return el.closest<HTMLElement>(WRITING_BLOCK);
+  },
+  isMailOpenButton(button) {
+    return !!button.closest(WRITING_BLOCK) && MAIL_OPEN_LABEL.test(button.getAttribute('aria-label') ?? '');
+  },
+  mailDraft,
   turnSelector: '[data-turn-key], [data-virtualized-turn], article, [data-testid^="conversation-turn"]',
 };

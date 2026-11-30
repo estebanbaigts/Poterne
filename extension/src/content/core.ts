@@ -4,18 +4,33 @@
 //    par des étiquettes et on affiche le bandeau ;
 // 2. l'utilisateur relit puis renvoie (ou l'envoi repart seul, si réglé) :
 //    le texte ne contient plus rien à masquer, il part tel quel ;
-// 3. dans les réponses, les étiquettes sont remises en clair à l'affichage.
+// 3. une fois le message affiché dans la conversation, on vérifie qu'il ne
+//    contient plus de donnée repérée, et on le dit ;
+// 4. dans les réponses, les étiquettes sont remises en clair à l'affichage,
+//    et on dit combien ; les zones modifiables (mail rédigé) gardent les
+//    étiquettes, leurs boutons « Copier » et « Ouvrir » donnent le clair.
 
-import { MappingTable, detect, unmask } from '@poterne/moteur';
+import { LABEL_RE, MappingTable, detect, unmask } from '@poterne/moteur';
 import { requestMask } from '../shared/messages.ts';
 import { DEFAULT_SETTINGS, loadSettings, onSettingsChange, type Settings } from '../shared/settings.ts';
 import { loadTable, onTableChange } from '../shared/table-store.ts';
-import { Banner } from './banner.ts';
+import { Banner, plural, type Notice } from './banner.ts';
 import { readComposer, writeComposer } from './composer.ts';
-import { Restorer } from './restore.ts';
-import type { SiteAdapter } from './sites/types.ts';
+import { Restorer, remainingLabels } from './restore.ts';
+import type { MailDraft, SiteAdapter } from './sites/types.ts';
 
 const nextFrame = () => new Promise<void>((r) => requestAnimationFrame(() => r()));
+
+/** Délai pendant lequel un message qui apparaît est relié au dernier envoi. */
+const SEND_WINDOW = 20_000;
+
+interface SendAttempt {
+  at: number;
+  /** Dernier message de l'utilisateur avant l'envoi : on attend le suivant. */
+  before: HTMLElement | undefined;
+  userChecked: boolean;
+  answerReported: boolean;
+}
 
 export async function start(site: SiteAdapter): Promise<void> {
   let settings: Settings = DEFAULT_SETTINGS;
@@ -35,7 +50,12 @@ export async function start(site: SiteAdapter): Promise<void> {
   });
 
   const active = () => settings.enabled && !settings.pausedSites.includes(site.id);
+  const detectOptions = () => ({ kinds: settings.kinds, customNames: settings.customNames });
+  const anchor = () => site.composer();
   let busy = false;
+  let lastSend: SendAttempt | null = null;
+
+  // ---------------------------------------------------------------- envoi
 
   // Doit rester synchrone jusqu'à preventDefault : on décide avant d'attendre.
   function intercept(e: Event): void {
@@ -48,12 +68,8 @@ export async function start(site: SiteAdapter): Promise<void> {
       return;
     }
     const text = readComposer(composer);
-    const spans = detect(text, { kinds: settings.kinds, customNames: settings.customNames });
-    if (spans.length === 0) {
-      // Rien à masquer : le message part tel quel.
-      banner.markSent();
-      return;
-    }
+    const spans = detect(text, detectOptions());
+    if (spans.length === 0) return; // Rien à masquer : le message part tel quel.
     e.preventDefault();
     e.stopImmediatePropagation();
     busy = true;
@@ -67,7 +83,17 @@ export async function start(site: SiteAdapter): Promise<void> {
         if (!settings.reviewBeforeSend) {
           await nextFrame();
           await nextFrame();
-          site.sendButton()?.click();
+          const button = site.sendButton();
+          if (button) button.click();
+          else
+            banner.notify(
+              {
+                tone: 'warn',
+                title: 'bouton d’envoi introuvable',
+                text: 'Les données sont remplacées dans la zone de saisie. Appuyez sur Entrée pour envoyer.',
+              },
+              anchor(),
+            );
         }
       } catch (err) {
         banner.error(err instanceof Error ? err.message : String(err), site.composer());
@@ -77,13 +103,28 @@ export async function start(site: SiteAdapter): Promise<void> {
     })();
   }
 
+  /** Le message part (l'envoi n'a pas été retenu) : on le vérifiera à l'affichage. */
+  function noteSend(e: Event): void {
+    if (e.defaultPrevented || !active()) return;
+    lastSend = { at: performance.now(), before: lastOfRole('user'), userChecked: false, answerReported: false };
+    if (banner.tone === 'info') banner.hideSoon(1500);
+  }
+
   window.addEventListener(
     'keydown',
     (e) => {
       if (e.key !== 'Enter' || e.shiftKey || e.altKey || e.isComposing) return;
+      const target = e.target instanceof HTMLElement ? e.target : null;
+      if (!target) return;
       const composer = site.composer();
-      if (!composer || !(e.target instanceof Node) || !composer.contains(e.target)) return;
-      intercept(e);
+      if (composer?.contains(target)) {
+        intercept(e);
+        noteSend(e);
+      } else if ((target.isContentEditable || target instanceof HTMLTextAreaElement) && !site.mailBlock?.(target)) {
+        // Zone de saisie non reconnue (le site a changé ?) : on ne retient
+        // rien, mais on vérifiera le message s'il part.
+        noteSend(e);
+      }
     },
     true,
   );
@@ -92,13 +133,169 @@ export async function start(site: SiteAdapter): Promise<void> {
     'click',
     (e) => {
       const target = e.target instanceof Element ? e.target : null;
-      if (target && site.isSendButton(target)) intercept(e);
+      if (!target || !site.isSendButton(target)) return;
+      intercept(e);
+      noteSend(e);
     },
     true,
   );
 
+  // ------------------------------------------- vérification après l'envoi
+
+  const recent = () => !!lastSend && performance.now() - lastSend.at < SEND_WINDOW;
+
+  function lastOfRole(role: 'user' | 'assistant'): HTMLElement | undefined {
+    return [...site.messages()].reverse().find((m) => site.role(m) === role);
+  }
+
+  /**
+   * Attend que le texte du dernier message d'un rôle ne bouge plus (la page
+   * peut le réafficher ou l'écrire en flux), puis appelle done.
+   */
+  function whenSettled(role: 'user' | 'assistant', quietMs: number, done: (m: HTMLElement) => void): void {
+    let previous = '';
+    let still = 0;
+    const started = performance.now();
+    const timer = window.setInterval(() => {
+      const m = lastOfRole(role);
+      const text = m?.innerText ?? '';
+      if (text && text === previous) still += 250;
+      else still = 0;
+      previous = text;
+      if (m && still >= quietMs) {
+        clearInterval(timer);
+        done(m);
+      } else if (performance.now() - started > 180_000) clearInterval(timer);
+    }, 250);
+  }
+
+  /** Le message affiché dans la conversation ne doit plus contenir de donnée repérée. */
+  function checkSent(m: HTMLElement): void {
+    const text = m.innerText;
+    const labelSpans = [...text.matchAll(LABEL_RE)].map((x) => ({ start: x.index, end: x.index + x[0].length }));
+    const leaks = detect(text, detectOptions()).filter((s) => !labelSpans.some((l) => s.start < l.end && s.end > l.start));
+    if (leaks.length > 0) {
+      banner.notify(
+        {
+          tone: 'error',
+          title: `${plural(leaks.length, 'donnée partie', 'données parties')} en clair`,
+          items: leaks.map((s) => ({ kind: s.kind, value: s.value })),
+          text:
+            'Ce message a été envoyé sans être retenu par l’extension (raccourci ou bouton non reconnu, page pas encore prête). ' +
+            'Le service a reçu ces valeurs. Vous pouvez supprimer la conversation sur le site.',
+        },
+        anchor(),
+      );
+      console.warn('[Poterne] message envoyé avec des données repérées', leaks.map((s) => s.kind));
+      return;
+    }
+    const labels = new Set([...text.matchAll(LABEL_RE)].map((x) => x[0]).filter((l) => table.valueFor(l) !== undefined));
+    if (labels.size === 0) {
+      if (banner.tone === 'info') banner.hide();
+      return;
+    }
+    banner.notify(
+      {
+        tone: 'ok',
+        title: 'message vérifié après l’envoi',
+        text: `Parti avec ${plural(labels.size, 'étiquette', 'étiquettes')}, sans donnée repérée en clair. La réponse sera remise en clair ici.`,
+        ttl: 5000,
+      },
+      anchor(),
+    );
+  }
+
+  /** Ce que la remise en clair a fait dans la réponse. */
+  function reportAnswer(m: HTMLElement): void {
+    restorer.process();
+    const restored = restorer.restoredCount(m);
+    const { editable, unknown } = remainingLabels(m, table);
+    const editableSet = [...new Set(editable)];
+    const unknownSet = [...new Set(unknown)];
+    if (restored === 0 && editableSet.length === 0 && unknownSet.length === 0) return;
+
+    const lines: string[] = [];
+    if (restored > 0)
+      lines.push(
+        `${plural(restored, 'valeur remise', 'valeurs remises')} en clair, surlignées en ambre, sur cet écran seulement. Le site n’a reçu que les étiquettes.`,
+      );
+    if (editableSet.length > 0)
+      lines.push(
+        `Le mail rédigé garde ${plural(editableSet.length, 'étiquette', 'étiquettes')} : le site peut enregistrer ce bloc, l’extension n’y écrit pas. ` +
+          'Ses boutons « Copier » et « Ouvrir » donnent la version en clair.',
+      );
+    if (unknownSet.length > 0)
+      lines.push(
+        `${plural(unknownSet.length, 'étiquette inconnue', 'étiquettes inconnues')} de la table (vidée, ou écrite par l’assistant) : elles restent telles quelles.`,
+      );
+    const notice: Notice = {
+      tone: unknownSet.length > 0 ? 'warn' : 'ok',
+      title:
+        editableSet.length > 0
+          ? 'mail rédigé avec les étiquettes'
+          : restored > 0
+            ? `réponse remise en clair : ${plural(restored, 'valeur', 'valeurs')}`
+            : 'étiquettes inconnues dans la réponse',
+      items: unknownSet.map((label) => ({ label })),
+      text: lines.join('\n'),
+      ttl: unknownSet.length > 0 ? undefined : 8000,
+    };
+    const block = site.mailBlock?.(m.querySelector('[contenteditable]') ?? m);
+    if (editableSet.length > 0 && block && site.mailDraft) {
+      notice.actions = [{ label: 'Copier le mail en clair', primary: true, run: () => void copyClear(site.mailDraft!(block).body) }];
+    }
+    banner.notify(notice, anchor());
+  }
+
+  restorer.onPass = () => {
+    if (!lastSend || !recent()) return;
+    const send = lastSend;
+    const user = lastOfRole('user');
+    if (!send.userChecked && user && user !== send.before) {
+      send.userChecked = true;
+      whenSettled('user', 750, checkSent);
+    }
+    if (send.userChecked && !send.answerReported) {
+      const answer = lastOfRole('assistant');
+      // La réponse de cet envoi est après le message de l'utilisateur.
+      if (user && answer && user.compareDocumentPosition(answer) & Node.DOCUMENT_POSITION_FOLLOWING) {
+        send.answerReported = true;
+        whenSettled('assistant', 2000, reportAnswer);
+      }
+    }
+  };
+
+  // ---------------------------------------------------------- copie en clair
+
+  /** Copie le texte remis en clair. alreadyClear : valeurs déjà remises à l'écran. */
+  async function copyClear(text: string, alreadyClear = 0): Promise<void> {
+    const { text: clear, restored } = unmask(text, table);
+    const count = restored.length + alreadyClear;
+    try {
+      await navigator.clipboard.writeText(clear);
+      banner.notify(
+        {
+          tone: 'ok',
+          title: 'copié en clair',
+          text: `${plural(count, 'valeur remise', 'valeurs remises')} dans le texte copié.`,
+          ttl: 3000,
+        },
+        anchor(),
+      );
+    } catch {
+      banner.notify(
+        {
+          tone: 'error',
+          title: 'copie en clair impossible',
+          text: 'Le presse-papiers contient la version du site, avec les étiquettes.',
+        },
+        anchor(),
+      );
+    }
+  }
+
   // Le bouton « Copier » du site copie les étiquettes : on recopie à sa suite
-  // le texte remis en clair affiché à l'écran.
+  // le texte remis en clair.
   if (site.copyButtonSelector) {
     window.addEventListener(
       'click',
@@ -111,8 +308,11 @@ export async function start(site: SiteAdapter): Promise<void> {
         // du site : il ne dépend pas de l'avancement de la remise en clair à
         // l'écran.
         window.setTimeout(() => {
-          const text = unmask(source.innerText, table).text;
-          void navigator.clipboard.writeText(text).catch(() => undefined);
+          // Valeurs déjà remises à l'écran, plus étiquettes restantes (zones
+          // modifiables) : s'il n'y a ni l'un ni l'autre, la copie du site suffit.
+          const shown = restorer.restoredCount(source);
+          if (shown === 0 && unmask(source.innerText, table).restored.length === 0) return;
+          void copyClear(source.innerText, shown);
         }, 150);
       },
       true,
@@ -124,6 +324,84 @@ export async function start(site: SiteAdapter): Promise<void> {
     const turn = site.turnSelector ? btn.closest(site.turnSelector) : null;
     return [...site.messages()].reverse().find((m) => site.role(m) === 'assistant' && (!turn || turn.contains(m) || m.contains(turn)));
   }
+
+  // ------------------------------------------------- ouverture du mail rédigé
+
+  // Les boutons « Ouvrir dans la messagerie » du site ouvrent le mail avec les
+  // étiquettes. On les retient et on propose la version en clair.
+  let bypass: Element | null = null;
+
+  function openUrl(url: string, newTab: boolean): void {
+    const a = document.createElement('a');
+    a.href = url;
+    if (newTab) {
+      a.target = '_blank';
+      a.rel = 'noopener noreferrer';
+    }
+    a.click();
+  }
+
+  function clearDraft(d: MailDraft): MailDraft & { count: number } {
+    const to = unmask(d.to, table);
+    const subject = unmask(d.subject, table);
+    const body = unmask(d.body, table);
+    const toText = /@/.test(to.text) ? to.text : '';
+    return { to: toText, subject: subject.text, body: body.text, count: to.restored.length + subject.restored.length + body.restored.length };
+  }
+
+  function offerClearMail(button: Element, draft: MailDraft): void {
+    const clear = clearDraft(draft);
+    const q = (s: string) => encodeURIComponent(s);
+    banner.notify(
+      {
+        tone: 'warn',
+        title: 'ce mail contient des étiquettes',
+        text:
+          `Le site l’ouvrirait avec ${plural(clear.count, 'étiquette', 'étiquettes')}. ` +
+          `Les boutons ci-dessous l’ouvrent avec les vraies valeurs, directement dans votre messagerie : ${site.name} ne les reçoit pas.`,
+        actions: [
+          {
+            label: 'Ouvrir dans Gmail, en clair',
+            primary: true,
+            run: () => openUrl(`https://mail.google.com/mail/?view=cm&fs=1&to=${q(clear.to)}&su=${q(clear.subject)}&body=${q(clear.body)}`, true),
+          },
+          {
+            label: 'Ouvrir dans l’application mail, en clair',
+            run: () => openUrl(`mailto:${q(clear.to).replace(/%40/g, '@')}?subject=${q(clear.subject)}&body=${q(clear.body)}`, false),
+          },
+          { label: 'Copier en clair', run: () => void copyClear(draft.body) },
+          {
+            label: 'Ouvrir avec les étiquettes',
+            run: () => {
+              bypass = button;
+              button.dispatchEvent(new PointerEvent('pointerdown', { bubbles: true, cancelable: true, button: 0, pointerType: 'mouse' }));
+              (button as HTMLElement).click();
+            },
+          },
+        ],
+      },
+      anchor(),
+    );
+  }
+
+  function mailGuard(e: Event): void {
+    if (!site.isMailOpenButton || !site.mailDraft || !site.mailBlock || table.size === 0) return;
+    const button = e.target instanceof Element ? e.target.closest('button, [role="button"], a') : null;
+    if (!button || !site.isMailOpenButton(button)) return;
+    if (e instanceof KeyboardEvent && e.key !== 'Enter' && e.key !== ' ') return;
+    if (bypass === button) {
+      if (e.type === 'click') bypass = null;
+      return;
+    }
+    const block = site.mailBlock(button);
+    if (!block) return;
+    const draft = site.mailDraft(block);
+    if (clearDraft(draft).count === 0) return;
+    e.preventDefault();
+    e.stopImmediatePropagation();
+    if (e.type === 'click' || e.type === 'keydown') offerClearMail(button, draft);
+  }
+  for (const type of ['pointerdown', 'mousedown', 'click', 'keydown']) window.addEventListener(type, mailGuard, true);
 
   restorer.start();
 }

@@ -22,10 +22,12 @@ Puis dans Chrome : `chrome://extensions`, activer le **mode développeur**, **Ch
 ## Ce qui se passe
 
 1. Vous écrivez dans ChatGPT et appuyez sur Entrée (ou sur le bouton d'envoi).
-2. Si le message contient des données repérées, l'envoi est retenu. Elles sont remplacées dans la zone de saisie et un bandeau dit lesquelles.
+2. Si le message contient des données repérées, l'envoi est retenu. Elles sont remplacées dans la zone de saisie et un bandeau bleu les liste, valeur par valeur (« Marie Lefèvre → [NOM_1] »).
 3. Vous relisez, puis appuyez de nouveau sur Entrée : le message part avec les étiquettes. Dans les réglages, on peut choisir l'envoi direct.
-4. Dans la réponse, les étiquettes connues sont remplacées par les vraies valeurs, surlignées en ambre. Dans votre message envoyé, les étiquettes restent (c'est ce qui est parti), surlignées en bleu.
-5. Le bouton « Copier » de ChatGPT copie la réponse remise en clair.
+4. Une fois le message affiché dans la conversation, l'extension le relit : bandeau vert « message vérifié » s'il ne contient que des étiquettes, bandeau rouge avec la liste des données s'il est parti en clair (envoi non retenu : site changé, raccourci non reconnu).
+5. Dans la réponse, les étiquettes connues sont remplacées par les vraies valeurs, surlignées en ambre, et un bandeau dit combien. Dans votre message envoyé, les étiquettes restent (c'est ce qui est parti), surlignées en bleu. Un bandeau orange signale les étiquettes que la table ne connaît pas.
+6. Le bouton « Copier » de ChatGPT copie la réponse remise en clair ; un bandeau le confirme.
+7. Mail rédigé dans le bloc d'écriture : il garde les étiquettes (voir Limites). Ses boutons « Ouvrir dans la messagerie » sont retenus : l'extension propose de l'ouvrir en clair dans Gmail ou l'application mail, de le copier en clair, ou de l'ouvrir quand même avec les étiquettes.
 
 ## Données et autorisations
 
@@ -40,7 +42,7 @@ Puis dans Chrome : `chrome://extensions`, activer le **mode développeur**, **Ch
 - C'est de la pseudonymisation. Le reste du texte part tel quel.
 - Les PDF et les images ne sont pas masqués.
 - Chrome sur ordinateur seulement.
-- Mails rédigés par ChatGPT dans son bloc d'écriture (éditeur modifiable) : ils gardent les étiquettes à l'écran, car le site peut enregistrer ce que contient l'éditeur. Le bouton « Copier » du bloc donne le mail en clair ; « Ouvrir dans la messagerie » l'ouvre avec les étiquettes.
+- Mails rédigés par ChatGPT dans son bloc d'écriture (éditeur modifiable) : ils gardent les étiquettes à l'écran, car le site peut enregistrer ce que contient l'éditeur. Le bouton « Copier » du bloc donne le mail en clair ; ses boutons d'ouverture passent par l'extension, qui propose la version en clair.
 - Les sélecteurs de chatgpt.com changent avec le site : `src/content/sites/chatgpt.ts` est à revérifier à chaque mise à jour.
 
 ## Organisation
@@ -68,7 +70,7 @@ Ajouter un site : un adaptateur dans `src/content/sites/`, un point d'entrée `s
 npm run build -w extension       # dist/
 npm run watch -w extension       # reconstruit à chaque modification
 npm test -w extension            # tests unitaires
-npm run e2e -w extension         # build + tests de bout en bout
+npm run e2e -w extension         # build de test (dist-e2e/) + tests de bout en bout
 npm run typecheck -w extension
 npm run pack -w extension        # poterne-<version>.zip pour le Chrome Web Store
 npm run icons -w extension       # régénère les PNG depuis icons/icon.svg

@@ -74,13 +74,21 @@
           body.textContent = 'Voici le mail :';
           const block = document.createElement('div');
           block.setAttribute('data-testid', 'chatgpt-writing-block');
+          // En-tête comme sur le site : titre, destinataire, objet, boutons.
+          const head = document.createElement('div');
+          head.innerHTML = '<div class="titre">Remboursement</div><div class="a"></div><div class="objet">Remboursement</div>';
+          head.querySelector('.a').textContent = find('EMAIL');
+          head.appendChild(button('Copier', () => navigator.clipboard.writeText(reply)));
+          // Le site ouvre la messagerie avec le texte affiché (étiquettes comprises).
+          head.appendChild(button('Ouvrir l’e-mail dans l’application', () => (window.opened = reply)));
+          head.appendChild(button('Ouvrir dans la messagerie', () => (window.opened = reply)));
+          block.appendChild(head);
           const editor = document.createElement('div');
           editor.className = 'ProseMirror';
           editor.contentEditable = 'true';
           editor.setAttribute('role', 'textbox');
           editor.setAttribute('aria-label', 'Commencez à écrire');
           block.appendChild(editor);
-          block.appendChild(button('Copier', () => navigator.clipboard.writeText(reply)));
           msg.appendChild(block);
           target = editor;
         }

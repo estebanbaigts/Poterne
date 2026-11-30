@@ -1,6 +1,9 @@
 // Build de l'extension dans dist/ : scripts (esbuild), pages, icônes et
 // manifest généré (nom pris dans marque.json, sites dans sites.json).
-// Usage : node scripts/build.mjs [--watch]
+// Usage : node scripts/build.mjs [--watch] [--e2e]
+// --e2e : build des tests de bout en bout, dans dist-e2e/. Seule différence :
+// le bandeau est dans un Shadow DOM ouvert, pour que les tests puissent en
+// lire le texte et cliquer sur ses boutons. Ce build n'est jamais publié.
 
 import * as esbuild from 'esbuild';
 import { cp, mkdir, readFile, rm, writeFile } from 'node:fs/promises';
@@ -8,8 +11,9 @@ import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 const root = resolve(dirname(fileURLToPath(import.meta.url)), '..');
-const out = join(root, 'dist');
 const watch = process.argv.includes('--watch');
+const e2e = process.argv.includes('--e2e');
+const out = join(root, e2e ? 'dist-e2e' : 'dist');
 
 const readJson = async (p) => JSON.parse(await readFile(p, 'utf8'));
 const marque = await readJson(join(root, '..', 'marque.json'));
@@ -58,6 +62,7 @@ const common = {
   minify: false,
   sourcemap: watch ? 'inline' : false,
   logLevel: 'warning',
+  define: { __E2E__: JSON.stringify(e2e) },
 };
 
 const builds = [

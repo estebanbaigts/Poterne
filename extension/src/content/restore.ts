@@ -83,6 +83,30 @@ export function processMessage(
   return { clear, labels };
 }
 
+/**
+ * Étiquettes restées dans un message : celles des zones modifiables (qu'on ne
+ * réécrit pas) et celles que la table ne connaît pas (table vidée, autre
+ * navigateur, étiquette inventée par l'assistant).
+ */
+export function remainingLabels(message: HTMLElement, table: MappingTable): { editable: string[]; unknown: string[] } {
+  const editable: string[] = [];
+  const unknown: string[] = [];
+  const walker = document.createTreeWalker(message, NodeFilter.SHOW_TEXT, {
+    acceptNode(n) {
+      const p = n.parentElement;
+      return !p || p.closest('script, style, [data-poterne-ui]') ? NodeFilter.FILTER_REJECT : NodeFilter.FILTER_ACCEPT;
+    },
+  });
+  for (let n = walker.nextNode(); n; n = walker.nextNode()) {
+    const inEditable = !!n.parentElement?.closest(IGNORE);
+    for (const m of (n.nodeValue ?? '').matchAll(LABEL_RE)) {
+      if (table.valueFor(m[0]) === undefined) unknown.push(m[0]);
+      else if (inEditable) editable.push(m[0]);
+    }
+  }
+  return { editable, unknown };
+}
+
 const STYLE = `
 ::highlight(${CLEAR}) { background-color: rgba(255, 179, 92, 0.22); text-decoration: underline 2px rgba(255, 179, 92, 0.85); text-underline-offset: 3px; }
 ::highlight(${LABEL}) { background-color: rgba(154, 215, 255, 0.24); }
@@ -93,6 +117,9 @@ export class Restorer {
   private observer: MutationObserver | null = null;
   private timer = 0;
   private last = 0;
+  private restoredIn = new WeakMap<HTMLElement, number>();
+  /** Appelé après chaque passe (vérifications, retours à l'utilisateur). */
+  onPass: (() => void) | null = null;
 
   constructor(
     private site: SiteAdapter,
@@ -137,6 +164,7 @@ export class Restorer {
         const role = this.site.role(msg);
         if (!role) continue;
         const r = processMessage(msg, role, table, this.memo);
+        this.restoredIn.set(msg, r.clear.length);
         clear.push(...r.clear);
         labels.push(...r.labels);
       }
@@ -145,6 +173,12 @@ export class Restorer {
       CSS.highlights.set(CLEAR, new Highlight(...clear));
       CSS.highlights.set(LABEL, new Highlight(...labels));
     }
+    this.onPass?.();
+  }
+
+  /** Nombre de valeurs remises en clair dans un message, à la dernière passe. */
+  restoredCount(message: HTMLElement): number {
+    return this.restoredIn.get(message) ?? 0;
   }
 
   stop(): void {

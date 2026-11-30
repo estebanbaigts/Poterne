@@ -1,5 +1,6 @@
 node_modules/
 dist/
+dist-e2e/
 dist-artifact/
 dist-artifact-v2/
 test-results/
