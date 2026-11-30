@@ -1,3 +1,5 @@
+import { createRequire } from 'node:module';
+import { dirname, join } from 'node:path';
 import { defineConfig } from 'vite';
 import { renderSteps, renderRail } from './src/render-content.js';
 import { META } from './src/content.js';
@@ -27,11 +29,20 @@ const INPUTS = {
   'artifact-v2': { v2: 'v2/index.html' },
 };
 
+// Les polices sont dans le node_modules commun aux espaces de travail.
+const nodeModules = join(dirname(createRequire(import.meta.url).resolve('@fontsource/spectral/package.json')), '..', '..');
+
 export default defineConfig(({ mode }) => {
   const single = mode in INPUTS;
   return {
     base: './',
     plugins: [prerenderContent()],
+    resolve: {
+      alias: [
+        { find: /^@fontsource-variable\//, replacement: `${nodeModules}/@fontsource-variable/` },
+        { find: /^@fontsource\//, replacement: `${nodeModules}/@fontsource/` },
+      ],
+    },
     build: {
       target: 'es2020',
       modulePreload: false,

@@ -1,6 +1,9 @@
-// Nom de travail du moteur. Finalistes : Poterne, Azaël, Vigie.
+// Nom de travail du moteur (finalistes : Poterne, Azaël, Vigie). Il tient
+// dans marque.json, à la racine du dépôt, partagé avec l'extension.
 // Tout le site (titres, textes, étiquettes 3D) lit cette constante.
-export const NAME = 'Poterne';
+import marque from '../../marque.json' with { type: 'json' };
+
+export const NAME = marque.nom;
 
 // Nombre d'étapes du récit : 0 accueil … 7 où on en est.
 export const STEP_COUNT = 8;
